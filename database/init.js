@@ -1,0 +1,957 @@
+/**
+ * Database Engine
+ *
+ * Provides a universal database interface.
+ * If better-sqlite3 is present, it uses it.
+ * Otherwise, it uses a high-performance, pure JavaScript in-process
+ * database engine that persists to storage/seo_audit_data.json.
+ *
+ * This ensures 100% compatibility across all Node versions (including Node 22 on Windows)
+ * with zero C++ compilation dependencies.
+ */
+
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+
+const isVercel = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const STORAGE_DIR = isVercel
+  ? path.join('/tmp', 'storage')
+  : path.join(__dirname, '..', 'storage');
+const JSON_DB_PATH = path.join(STORAGE_DIR, 'seo_audit_data.json');
+const REPORTS_DIR = path.join(STORAGE_DIR, 'reports');
+
+function ensureDirs() {
+  if (!fs.existsSync(STORAGE_DIR)) fs.mkdirSync(STORAGE_DIR, { recursive: true });
+  if (!fs.existsSync(REPORTS_DIR)) fs.mkdirSync(REPORTS_DIR, { recursive: true });
+}
+
+// ─── Pure JS In-Memory & File-Persisted Database Engine ───────────────────────
+
+class PureJsDatabase {
+  constructor(filePath) {
+    this.filePath = filePath;
+    this.tables = {};
+    this.autoIncrement = {};
+    this.load();
+  }
+
+  load() {
+    ensureDirs();
+    // In serverless environments (/tmp), seed from bundled project data if fresh
+    if (!fs.existsSync(this.filePath)) {
+      const bundledSeed = path.join(__dirname, '..', 'storage', 'seo_audit_data.json');
+      if (fs.existsSync(bundledSeed) && this.filePath !== bundledSeed) {
+        try {
+          fs.copyFileSync(bundledSeed, this.filePath);
+        } catch (e) {
+          console.warn('Seed copy warning:', e.message);
+        }
+      }
+    }
+    if (fs.existsSync(this.filePath)) {
+      try {
+        const stat = fs.statSync(this.filePath);
+        if (this.lastLoadedMtime && stat.mtimeMs <= this.lastLoadedMtime) {
+          return;
+        }
+        const raw = fs.readFileSync(this.filePath, 'utf8');
+        const data = JSON.parse(raw);
+        this.tables = data.tables || {};
+        this.autoIncrement = data.autoIncrement || {};
+        this.lastLoadedMtime = stat.mtimeMs;
+      } catch (e) {
+        if (!this.tables) {
+          this.tables = {};
+          this.autoIncrement = {};
+        }
+      }
+    }
+  }
+
+  save() {
+    ensureDirs();
+    try {
+      fs.writeFileSync(this.filePath, JSON.stringify({
+        tables: this.tables,
+        autoIncrement: this.autoIncrement
+      }, null, 2), 'utf8');
+      if (fs.existsSync(this.filePath)) {
+        this.lastLoadedMtime = fs.statSync(this.filePath).mtimeMs;
+      }
+    } catch (e) {
+      console.warn('DB save warning:', e.message);
+    }
+  }
+
+  getNextId(table) {
+    if (!this.tables[table]) this.tables[table] = [];
+    const maxId = this.tables[table].reduce((max, r) => {
+      return typeof r.id === 'number' && r.id > max ? r.id : max;
+    }, 0);
+    const next = Math.max(this.autoIncrement[table] || 1, maxId + 1);
+    this.autoIncrement[table] = next + 1;
+    return next;
+  }
+
+  pragma() {}
+
+  exec(sql) {
+    const statements = sql.split(';').map(s => s.trim()).filter(Boolean);
+    for (const stmt of statements) {
+      if (/^CREATE\s+TABLE/i.test(stmt)) {
+        const match = stmt.match(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-zA-Z0-9_]+)/i);
+        if (match) {
+          const tableName = match[1];
+          if (!this.tables[tableName]) {
+            this.tables[tableName] = [];
+            this.autoIncrement[tableName] = 1;
+          }
+        }
+      } else if (/^INSERT\s+OR\s+IGNORE\s+INTO/i.test(stmt) || /^INSERT\s+INTO/i.test(stmt)) {
+        this.executeInsertStatement(stmt);
+      }
+    }
+    this.save();
+  }
+
+  executeInsertStatement(stmt) {
+    const match = stmt.match(/INSERT\s+(?:OR\s+IGNORE\s+)?INTO\s+([a-zA-Z0-9_]+)\s*\(([^)]+)\)\s*VALUES\s*(.+)/is);
+    if (!match) return;
+    const table = match[1];
+    const cols = match[2].split(',').map(c => c.trim());
+    const valBlock = match[3].trim();
+
+    if (!this.tables[table]) this.tables[table] = [];
+
+    const tuples = parseSqlTuples(valBlock);
+    for (const tupleStr of tuples) {
+      const vals = parseSqlValues(tupleStr);
+      const row = {};
+      cols.forEach((col, idx) => {
+        row[col] = vals[idx] !== undefined ? vals[idx] : null;
+      });
+
+      // Check unique key or name if table has it
+      const existing = this.tables[table].find(r => {
+        if (row.key && r.key === row.key) return true;
+        if (row.name && r.name === row.name) return true;
+        if (row.id && r.id === row.id) return true;
+        return false;
+      });
+
+      if (!existing) {
+        if (row.id === undefined || row.id === null) {
+          row.id = this.getNextId(table);
+        }
+        this.tables[table].push(row);
+      }
+    }
+  }
+
+  transaction(fn) {
+    return (...args) => {
+      const res = fn(...args);
+      this.save();
+      return res;
+    };
+  }
+
+  prepare(sql) {
+    const db = this;
+    const cleanSql = sql.trim();
+
+    return {
+      run(...params) {
+        return db.executeRun(cleanSql, params);
+      },
+      get(...params) {
+        const rows = db.executeSelect(cleanSql, params);
+        return rows.length > 0 ? rows[0] : null;
+      },
+      all(...params) {
+        return db.executeSelect(cleanSql, params);
+      }
+    };
+  }
+
+  executeRun(sql, params) {
+    this.load();
+    // 1. DELETE
+    if (/^DELETE\s+FROM/i.test(sql)) {
+      const match = sql.match(/DELETE\s+FROM\s+([a-zA-Z0-9_]+)(?:\s+WHERE\s+(.+))?/i);
+      if (match) {
+        const table = match[1];
+        const whereClause = match[2];
+        if (!this.tables[table]) return { changes: 0 };
+
+        if (!whereClause) {
+          const count = this.tables[table].length;
+          this.tables[table] = [];
+          this.save();
+          return { changes: count };
+        }
+
+        const initial = this.tables[table].length;
+        this.tables[table] = this.tables[table].filter(row => !evaluateWhere(row, whereClause, params));
+        const changes = initial - this.tables[table].length;
+        this.save();
+        return { changes };
+      }
+    }
+
+    // 2. UPDATE
+    if (/^UPDATE/i.test(sql)) {
+      const match = sql.match(/UPDATE\s+([a-zA-Z0-9_]+)\s+SET\s+(.+?)(?:\s+WHERE\s+(.+))?$/is);
+      if (match) {
+        const table = match[1];
+        const setClause = match[2];
+        const whereClause = match[3];
+        if (!this.tables[table]) this.tables[table] = [];
+
+        let paramIdx = 0;
+        const setAssignments = splitCommaOutsideParentheses(setClause);
+        const updates = [];
+
+        for (const assign of setAssignments) {
+          const parts = assign.split('=').map(p => p.trim());
+          const col = parts[0];
+          const valExpr = parts[1];
+
+          if (valExpr === '?') {
+            updates.push({ col, value: params[paramIdx++] });
+          } else if (/^COALESCE\(\?,\s*([a-zA-Z0-9_]+)\)/i.test(valExpr)) {
+            const passed = params[paramIdx++];
+            updates.push({ col, value: passed, isCoalesce: true });
+          } else if (valExpr === 'CURRENT_TIMESTAMP') {
+            updates.push({ col, value: new Date().toISOString() });
+          } else if (/^\w+\s*\+\s*1$/i.test(valExpr)) {
+            // Handle col = col + 1 pattern for atomic increments
+            const colName = valExpr.split('+')[0].trim();
+            updates.push({ col, value: null, isIncrement: true, incrCol: colName });
+          } else if (valExpr.trim().toUpperCase() === 'NULL') {
+            updates.push({ col, value: null });
+          } else {
+            updates.push({ col, value: stripQuotes(valExpr) });
+          }
+        }
+
+        const whereParams = params.slice(paramIdx);
+        let changes = 0;
+
+        for (const row of this.tables[table]) {
+          if (!whereClause || evaluateWhere(row, whereClause, whereParams)) {
+            for (const u of updates) {
+              if (u.isCoalesce) {
+                if (u.value !== null && u.value !== undefined) row[u.col] = u.value;
+              } else if (u.isIncrement) {
+                row[u.col] = (parseInt(row[u.incrCol] || row[u.col] || 0, 10) + 1);
+              } else {
+                row[u.col] = u.value;
+              }
+            }
+            changes++;
+          }
+        }
+
+        this.save();
+        return { changes };
+      }
+    }
+
+    // 3. INSERT OR REPLACE / INSERT OR IGNORE / INSERT
+    if (/^INSERT/i.test(sql)) {
+      const match = sql.match(/INSERT(?:\s+OR\s+(REPLACE|IGNORE))?\s+INTO\s+([a-zA-Z0-9_]+)\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)/is);
+      if (match) {
+        const orClause = match[1]; // REPLACE or IGNORE or undefined
+        const table = match[2];
+        const cols = match[3].split(',').map(c => c.trim());
+        const placeholders = match[4].split(',').map(p => p.trim());
+
+        if (!this.tables[table]) this.tables[table] = [];
+
+        const row = {};
+        let paramIdx = 0;
+
+        // Named object param vs positional array
+        const isNamedParam = params.length === 1 && typeof params[0] === 'object' && params[0] !== null && !Array.isArray(params[0]);
+        const namedObj = isNamedParam ? params[0] : null;
+
+        cols.forEach((col, idx) => {
+          const ph = placeholders[idx];
+          if (namedObj && ph.startsWith('@')) {
+            const key = ph.slice(1);
+            row[col] = namedObj[key] !== undefined ? namedObj[key] : null;
+          } else if (ph === '?') {
+            row[col] = params[paramIdx++] !== undefined ? params[paramIdx - 1] : null;
+          } else if (ph === 'CURRENT_TIMESTAMP') {
+            row[col] = new Date().toISOString();
+          } else {
+            row[col] = stripQuotes(ph);
+          }
+        });
+
+        const isExplicitId = (row.id !== undefined && row.id !== null);
+
+        // Find existing record by unique criteria
+        const uniqueFinder = (r) => {
+          if (isExplicitId && r.id === row.id) return true;
+          if (table === 'settings' && r.key === row.key) return true;
+          if (table === 'users' && r.email && String(r.email).toLowerCase() === String(row.email || '').toLowerCase()) return true;
+          if (table === 'sessions' && r.token && r.token === row.token) return true;
+          if (table === 'api_providers' && r.name === row.name) return true;
+          if (table === 'sitemap_results' && r.audit_id === row.audit_id) return true;
+          if (table === 'robots_results' && r.audit_id === row.audit_id) return true;
+          if (table === 'audit_pages' && r.audit_id === row.audit_id && r.url === row.url) return true;
+          if (table === 'user_devices' && r.user_id === row.user_id) return true;
+          return false;
+        };
+
+        const existingIdx = this.tables[table].findIndex(uniqueFinder);
+
+        if (existingIdx >= 0) {
+          const existingId = this.tables[table][existingIdx].id;
+          if (orClause === 'IGNORE') {
+            return { lastInsertRowid: existingId, changes: 0 };
+          } else {
+            row.id = isExplicitId ? row.id : existingId;
+            this.tables[table][existingIdx] = { ...this.tables[table][existingIdx], ...row };
+            this.save();
+            return { lastInsertRowid: row.id, changes: 1 };
+          }
+        } else {
+          if (!isExplicitId) {
+            row.id = this.getNextId(table);
+          }
+          this.tables[table].push(row);
+          this.save();
+          return { lastInsertRowid: row.id, changes: 1 };
+        }
+      }
+    }
+
+    return { changes: 0 };
+  }
+
+  executeSelect(sql, params) {
+    this.load();
+    let remaining = sql.trim();
+
+    // 1. LIMIT
+    let limit = null;
+    const limitMatch = remaining.match(/\s+LIMIT\s+(\d+)\s*$/i);
+    if (limitMatch) {
+      limit = parseInt(limitMatch[1], 10);
+      remaining = remaining.slice(0, limitMatch.index).trim();
+    }
+
+    // 2. ORDER BY
+    let orderByClause = null;
+    const orderMatch = remaining.match(/\s+ORDER\s+BY\s+(.+)$/i);
+    if (orderMatch) {
+      orderByClause = orderMatch[1].trim();
+      remaining = remaining.slice(0, orderMatch.index).trim();
+    }
+
+    // 3. WHERE
+    let whereClause = null;
+    const whereMatch = remaining.match(/\s+WHERE\s+(.+)$/i);
+    if (whereMatch) {
+      whereClause = whereMatch[1].trim();
+      remaining = remaining.slice(0, whereMatch.index).trim();
+    }
+
+    // 4. LEFT JOIN
+    let joinTable = null;
+    let joinAlias = null;
+    let joinOn = null;
+    const joinMatch = remaining.match(/\s+LEFT\s+JOIN\s+([a-zA-Z0-9_]+)(?:\s+([A-Za-z0-9_]+))?\s+ON\s+(.+)$/i);
+    if (joinMatch) {
+      joinTable = joinMatch[1].trim();
+      joinAlias = joinMatch[2] ? joinMatch[2].trim() : null;
+      joinOn = joinMatch[3].trim();
+      remaining = remaining.slice(0, joinMatch.index).trim();
+    }
+
+    // 5. SELECT ... FROM ...
+    const fromMatch = remaining.match(/^SELECT\s+(.+?)\s+FROM\s+([a-zA-Z0-9_]+)(?:\s+([A-Za-z0-9_]+))?$/is);
+    if (!fromMatch) {
+      return [];
+    }
+
+    const selectClause = fromMatch[1].trim();
+    const primaryTable = fromMatch[2].trim();
+
+    let rows = (this.tables[primaryTable] || []).map(r => ({ ...r }));
+
+    // Handle Join
+    if (joinTable && joinOn && this.tables[joinTable]) {
+      const joinRows = this.tables[joinTable];
+      const joined = [];
+
+      for (const pRow of rows) {
+        const onParts = joinOn.split('=').map(s => s.trim());
+        const leftProp = onParts[0].replace(/^[a-zA-Z0-9_]+\./, '');
+        const rightProp = onParts[1].replace(/^[a-zA-Z0-9_]+\./, '');
+
+        const combined = { ...pRow };
+        if (pRow[leftProp] !== null && pRow[leftProp] !== undefined) {
+          const matchJ = joinRows.find(jRow => String(jRow[rightProp]) === String(pRow[leftProp]));
+          if (matchJ) {
+            combined.page_url = matchJ.url;
+          }
+        }
+        joined.push(combined);
+      }
+      rows = joined;
+    }
+
+    // WHERE filtering
+    if (whereClause) {
+      rows = rows.filter(row => evaluateWhere(row, whereClause, params));
+    }
+
+    // Aggregations (COUNT(*), SUM(...))
+    if (/COUNT\(|SUM\(/i.test(selectClause)) {
+      const aggRow = {};
+      if (/COUNT\(\*\)\s+as\s+([a-zA-Z0-9_]+)/i.test(selectClause)) {
+        const alias = selectClause.match(/COUNT\(\*\)\s+as\s+([a-zA-Z0-9_]+)/i)[1];
+        aggRow[alias] = rows.length;
+      }
+      if (/SUM\(\s*CASE\s+WHEN\s+severity\s*=\s*'critical'\s+THEN\s*1\s+ELSE\s*0\s+END\s*\)\s+as\s+([a-zA-Z0-9_]+)/i.test(selectClause)) {
+        aggRow.critical = rows.filter(r => r.severity === 'critical').length;
+        aggRow.high = rows.filter(r => r.severity === 'high').length;
+        aggRow.medium = rows.filter(r => r.severity === 'medium').length;
+        aggRow.low = rows.filter(r => r.severity === 'low').length;
+        aggRow.total = rows.length;
+      }
+      if (/SUM\(total_tokens\)\s+as\s+total_tokens/i.test(selectClause)) {
+        aggRow.total_tokens = rows.reduce((s, r) => s + (parseInt(r.total_tokens, 10) || 0), 0);
+        aggRow.total_cost = rows.reduce((s, r) => s + (parseFloat(r.estimated_cost_usd || r.total_cost) || 0), 0);
+        aggRow.total_requests = rows.length;
+      }
+      if (Object.keys(aggRow).length > 0) return [aggRow];
+    }
+
+    // DISTINCT target_url
+    if (/DISTINCT\s+target_url/i.test(selectClause)) {
+      const distinctSet = new Set();
+      const distinctRows = [];
+      for (const r of rows) {
+        if (r.target_url && !distinctSet.has(r.target_url)) {
+          distinctSet.add(r.target_url);
+          distinctRows.push({ target_url: r.target_url });
+        }
+      }
+      return distinctRows;
+    }
+
+    // ORDER BY
+    if (orderByClause) {
+      if (/CASE\s+(?:[a-zA-Z0-9_]+\.)?severity/i.test(orderByClause)) {
+        const sevOrder = { critical: 1, high: 2, medium: 3, low: 4, info: 5 };
+        rows.sort((a, b) => (sevOrder[a.severity] || 9) - (sevOrder[b.severity] || 9));
+      } else {
+        const parts = orderByClause.trim().split(/\s+/);
+        const col = parts[0].replace(/^[a-zA-Z0-9_]+\./, '');
+        const desc = /DESC/i.test(orderByClause);
+        rows.sort((a, b) => {
+          const valA = a[col] ?? '';
+          const valB = b[col] ?? '';
+          let cmp = 0;
+          if (typeof valA === 'number' && typeof valB === 'number') {
+            cmp = valA - valB;
+          } else {
+            cmp = String(valA).localeCompare(String(valB));
+          }
+          return desc ? -cmp : cmp;
+        });
+      }
+    }
+
+    // LIMIT
+    // Column projection if specific columns requested (not '*')
+    if (selectClause !== '*' && !/COUNT|SUM|AVG|MAX|MIN|DISTINCT/i.test(selectClause)) {
+      const requestedCols = selectClause.split(',').map(c => {
+        const parts = c.trim().split(/\s+as\s+/i);
+        const colName = parts[0].trim().replace(/^[a-zA-Z0-9_]+\./, '');
+        const alias = parts[1] ? parts[1].trim() : colName;
+        return { colName, alias };
+      });
+      rows = rows.map(r => {
+        const projected = {};
+        for (const col of requestedCols) {
+          projected[col.alias] = r[col.colName] !== undefined ? r[col.colName] : null;
+        }
+        return projected;
+      });
+    }
+
+    // LIMIT
+    if (limit && limit > 0) {
+      rows = rows.slice(0, limit);
+    }
+
+    return rows;
+  }
+}
+
+// ─── SQL Evaluation Helpers ──────────────────────────────────────────────────
+
+function escapeRegex(string) {
+  return String(string).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function evaluateWhere(row, whereStr, params = []) {
+  let paramIndex = 0;
+  const conds = whereStr.split(/\s+AND\s+/i);
+
+  for (const cond of conds) {
+    const trimmed = cond.trim();
+
+    // 1. col LIKE ?
+    if (/\bLIKE\s+\?/i.test(trimmed)) {
+      const col = trimmed.split(/\s+/)[0].replace(/^[a-zA-Z0-9_]+\./, '');
+      const pattern = String(params[paramIndex++] ?? '');
+      const val = String(row[col] || '');
+      const escapedPattern = escapeRegex(pattern).replace(/%/g, '.*').replace(/_/g, '.');
+      const regex = new RegExp('^' + escapedPattern + '$', 'i');
+      if (!regex.test(val)) return false;
+      continue;
+    }
+
+    // 2. col LIKE 'literal'
+    if (/\bLIKE\s+'([^']+)'/i.test(trimmed)) {
+      const match = trimmed.match(/([a-zA-Z0-9_.]+)\s+LIKE\s+'([^']+)'/i);
+      const col = match[1].replace(/^[a-zA-Z0-9_]+\./, '');
+      const pattern = match[2];
+      const val = String(row[col] || '');
+      const escapedPattern = escapeRegex(pattern).replace(/%/g, '.*').replace(/_/g, '.');
+      const regex = new RegExp('^' + escapedPattern + '$', 'i');
+      if (!regex.test(val)) return false;
+      continue;
+    }
+
+    // 3. col IN ('a','b')
+    if (/\bIN\s*\(([^)]+)\)/i.test(trimmed)) {
+      const match = trimmed.match(/([a-zA-Z0-9_.]+)\s+IN\s*\(([^)]+)\)/i);
+      const col = match[1].replace(/^[a-zA-Z0-9_]+\./, '');
+      const rawList = match[2].split(',').map(s => stripQuotes(s.trim()));
+      const rowVal = String(row[col] || '');
+      if (!rawList.some(item => String(item) === rowVal)) return false;
+      continue;
+    }
+
+    // 4. col = ?
+    if (/=\s*\?/i.test(trimmed)) {
+      let col = trimmed.split('=')[0].trim().replace(/^[a-zA-Z0-9_]+\./, '');
+      const targetVal = params[paramIndex++];
+      let rowVal = row[col];
+      const lowerMatch = col.match(/^LOWER\((.+)\)$/i);
+      if (lowerMatch) {
+        col = lowerMatch[1].trim().replace(/^[a-zA-Z0-9_]+\./, '');
+        rowVal = row[col] ? String(row[col]).toLowerCase() : '';
+      }
+      if (String(rowVal ?? '') !== String(targetVal ?? '')) return false;
+      continue;
+    }
+
+    // 5. col = literal
+    if (/=\s*[^?]/i.test(trimmed)) {
+      const parts = trimmed.split('=').map(p => p.trim());
+      const col = parts[0].replace(/^[a-zA-Z0-9_]+\./, '');
+      const targetVal = stripQuotes(parts[1]);
+      if (String(row[col] ?? '') !== String(targetVal ?? '')) return false;
+      continue;
+    }
+
+    // 6. http_status > 0
+    if (/http_status\s*>\s*0/i.test(trimmed)) {
+      if (!row.http_status || row.http_status <= 0) return false;
+      continue;
+    }
+
+    // 7. created_at >= ?
+    if (/>=\s*\?/i.test(trimmed)) {
+      const col = trimmed.split('>=')[0].trim().replace(/^[a-zA-Z0-9_]+\./, '');
+      const targetVal = params[paramIndex++];
+      if (!row[col] || new Date(row[col]) < new Date(targetVal)) return false;
+      continue;
+    }
+
+    // 8. audit_used < audit_limit (for race condition check)
+    if (/([a-zA-Z0-9_]+)\s*<\s*([a-zA-Z0-9_]+)/i.test(trimmed)) {
+      const match = trimmed.match(/([a-zA-Z0-9_]+)\s*<\s*([a-zA-Z0-9_]+)/i);
+      if (match) {
+        const leftCol = match[1];
+        const rightCol = match[2];
+        const leftVal = parseInt(row[leftCol] || 0, 10);
+        const rightVal = parseInt(row[rightCol] || 0, 10);
+        if (!(leftVal < rightVal)) return false;
+        continue;
+      }
+    }
+  }
+
+  return true;
+}
+
+function parseSqlTuples(str) {
+  const tuples = [];
+  let inQuote = false;
+  let quoteChar = '';
+  let depth = 0;
+  let cur = '';
+
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i];
+    if ((c === "'" || c === '"') && (i === 0 || str[i - 1] !== '\\')) {
+      if (!inQuote) {
+        inQuote = true;
+        quoteChar = c;
+      } else if (quoteChar === c) {
+        inQuote = false;
+      }
+    }
+
+    if (!inQuote) {
+      if (c === '(') {
+        depth++;
+        if (depth === 1) {
+          cur = '';
+          continue;
+        }
+      } else if (c === ')') {
+        depth--;
+        if (depth === 0) {
+          tuples.push(cur.trim());
+          cur = '';
+          continue;
+        }
+      }
+    }
+
+    if (depth > 0) {
+      cur += c;
+    }
+  }
+
+  return tuples;
+}
+
+function parseSqlValues(str) {
+  const result = [];
+  let cur = '';
+  let inQuote = false;
+  let quoteChar = '';
+
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i];
+    if ((c === "'" || c === '"') && (i === 0 || str[i - 1] !== '\\')) {
+      if (!inQuote) {
+        inQuote = true;
+        quoteChar = c;
+      } else if (quoteChar === c) {
+        inQuote = false;
+      }
+    }
+
+    if (c === ',' && !inQuote) {
+      result.push(stripQuotes(cur.trim()));
+      cur = '';
+      continue;
+    }
+    cur += c;
+  }
+  if (cur.trim()) result.push(stripQuotes(cur.trim()));
+  return result;
+}
+
+function splitCommaOutsideParentheses(str) {
+  const result = [];
+  let cur = '';
+  let depth = 0;
+  let inQuote = false;
+  let quoteChar = '';
+
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i];
+    if ((c === "'" || c === '"') && (i === 0 || str[i - 1] !== '\\')) {
+      if (!inQuote) {
+        inQuote = true;
+        quoteChar = c;
+      } else if (quoteChar === c) {
+        inQuote = false;
+      }
+    }
+
+    if (!inQuote) {
+      if (c === '(') depth++;
+      else if (c === ')') depth--;
+      else if (c === ',' && depth === 0) {
+        result.push(cur.trim());
+        cur = '';
+        continue;
+      }
+    }
+    cur += c;
+  }
+  if (cur.trim()) result.push(cur.trim());
+  return result;
+}
+
+function stripQuotes(s) {
+  if (s === null || s === undefined) return s;
+  const str = String(s).trim();
+  if ((str.startsWith("'") && str.endsWith("'")) || (str.startsWith('"') && str.endsWith('"'))) {
+    return str.slice(1, -1).replace(/\\'/g, "'").replace(/\\"/g, '"');
+  }
+  if (!isNaN(str) && str !== '') {
+    return Number(str);
+  }
+  return str;
+}
+
+// ─── Database Factory ───────────────────────────────────────────────────────
+
+let dbInstance = null;
+
+function getDB() {
+  if (!dbInstance) {
+    try {
+      // Try better-sqlite3 if present on system
+      const BetterSqlite3 = require('better-sqlite3');
+      const sqlitePath = path.join(STORAGE_DIR, 'seo_audit.db');
+      dbInstance = new BetterSqlite3(sqlitePath);
+      dbInstance.pragma('journal_mode = WAL');
+      dbInstance.pragma('foreign_keys = ON');
+    } catch {
+      // Universal Pure-JS DB Engine fallback
+      dbInstance = new PureJsDatabase(JSON_DB_PATH);
+    }
+  }
+  return dbInstance;
+}
+
+/**
+ * Migrate existing users to add new fields if missing.
+ * Safe to run on every startup — only adds null fields.
+ */
+function migrateUsers(db) {
+  try {
+    const users = db.prepare('SELECT * FROM users').all();
+    for (const u of users) {
+      const needsMigration = (
+        u.username === undefined ||
+        u.phone === undefined ||
+        u.audit_limit === undefined ||
+        u.audit_used === undefined ||
+        u.audit_status === undefined ||
+        u.account_status === undefined
+      );
+      if (needsMigration) {
+        db.prepare(`UPDATE users SET
+          username = COALESCE(?, username),
+          phone = COALESCE(?, phone),
+          audit_limit = COALESCE(?, audit_limit),
+          audit_used = COALESCE(?, audit_used),
+          audit_status = COALESCE(?, audit_status),
+          account_status = COALESCE(?, account_status)
+          WHERE id = ?`).run(
+          u.username || null,
+          u.phone || null,
+          u.audit_limit != null ? u.audit_limit : 1,
+          u.audit_used != null ? u.audit_used : 0,
+          u.audit_status || 'available',
+          u.account_status || 'active',
+          u.id
+        );
+      }
+    }
+  } catch (e) {
+    console.warn('User migration warning:', e.message);
+  }
+}
+
+function initDatabase() {
+  ensureDirs();
+  const db = getDB();
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users;
+    CREATE TABLE IF NOT EXISTS sessions;
+    CREATE TABLE IF NOT EXISTS user_devices;
+    CREATE TABLE IF NOT EXISTS settings;
+    CREATE TABLE IF NOT EXISTS audits;
+    CREATE TABLE IF NOT EXISTS audit_pages;
+    CREATE TABLE IF NOT EXISTS page_links;
+    CREATE TABLE IF NOT EXISTS page_images;
+    CREATE TABLE IF NOT EXISTS page_schema;
+    CREATE TABLE IF NOT EXISTS seo_issues;
+    CREATE TABLE IF NOT EXISTS sitemap_results;
+    CREATE TABLE IF NOT EXISTS robots_results;
+    CREATE TABLE IF NOT EXISTS performance_results;
+    CREATE TABLE IF NOT EXISTS backlinks;
+    CREATE TABLE IF NOT EXISTS audit_reports;
+    CREATE TABLE IF NOT EXISTS ai_insights;
+    CREATE TABLE IF NOT EXISTS ai_page_analysis;
+    CREATE TABLE IF NOT EXISTS ai_chat_messages;
+    CREATE TABLE IF NOT EXISTS ai_usage;
+    CREATE TABLE IF NOT EXISTS api_providers;
+    CREATE TABLE IF NOT EXISTS external_link_cache;
+    CREATE TABLE IF NOT EXISTS audit_keywords;
+    CREATE TABLE IF NOT EXISTS serp_results;
+    CREATE TABLE IF NOT EXISTS content_refresh_cache;
+
+    INSERT OR IGNORE INTO settings (key, value) VALUES
+      ('app_name', 'SEO Audit Platform'),
+      ('max_pages_default', '50'),
+      ('max_depth_default', '3'),
+      ('crawl_delay_ms', '300'),
+      ('crawl_timeout_ms', '10000'),
+      ('crawl_concurrency', '5'),
+      ('crawl_max_retries', '2'),
+      ('max_response_size_kb', '2048'),
+      ('score_weight_technical', '15'),
+      ('score_weight_onpage', '15'),
+      ('score_weight_content', '10'),
+      ('score_weight_indexability', '12'),
+      ('score_weight_links', '10'),
+      ('score_weight_performance', '10'),
+      ('score_weight_schema', '8'),
+      ('score_weight_images', '5'),
+      ('score_weight_accessibility', '5'),
+      ('score_weight_security', '5'),
+      ('score_weight_aiSearch', '5'),
+      ('score_weight_ai_search', '5'),
+      ('ai_provider', 'openai'),
+      ('ai_model', 'gpt-4o-mini'),
+      ('ai_temperature', '0.3'),
+      ('ai_max_tokens', '2000'),
+      ('ai_monthly_token_limit', '1000000'),
+      ('ai_auto_analyze', '1'),
+      ('ai_enabled', '0'),
+      ('near_duplicate_threshold', '0.80'),
+      ('pagespeed_mode', 'quick'),
+      ('external_link_check_enabled', '1'),
+      ('intent_engine', 'rule'),
+      ('keyword_provider', 'none'),
+      ('serp_provider', 'none'),
+      ('backlink_provider', 'none');
+
+    INSERT OR IGNORE INTO api_providers (name, display_name, is_enabled) VALUES
+      ('google_search_console', 'Google Search Console', 0),
+      ('ahrefs', 'Ahrefs', 0),
+      ('semrush', 'Semrush', 0),
+      ('dataforseo', 'DataForSEO', 0),
+      ('moz', 'Moz', 0),
+      ('pagespeed', 'Google PageSpeed Insights', 0),
+      ('openai', 'OpenAI (GPT-4o)', 0),
+      ('anthropic', 'Anthropic (Claude)', 0),
+      ('groq', 'Groq', 0),
+      ('gemini', 'Google Gemini', 0),
+      ('valueserp', 'ValueSERP', 0),
+      ('serpapi', 'SerpAPI', 0),
+      ('brightdata', 'BrightData SERP', 0),
+      ('majestic', 'Majestic', 0);
+  `);
+
+  // Ensure Groq provider exists in api_providers for existing databases
+  try {
+    const existingGroq = db.prepare("SELECT id FROM api_providers WHERE name = 'groq'").get();
+    if (!existingGroq) {
+      db.prepare("INSERT INTO api_providers (name, display_name, is_enabled) VALUES ('groq', 'Groq', 0)").run();
+    }
+  } catch (e) {}
+
+  // Standardize default 11-category scoring weights to ensure 100% sum
+  const defaultWeights = [
+    ['score_weight_technical', '15'],
+    ['score_weight_onpage', '15'],
+    ['score_weight_content', '10'],
+    ['score_weight_indexability', '12'],
+    ['score_weight_links', '10'],
+    ['score_weight_performance', '10'],
+    ['score_weight_schema', '8'],
+    ['score_weight_images', '5'],
+    ['score_weight_accessibility', '5'],
+    ['score_weight_security', '5'],
+    ['score_weight_aiSearch', '5']
+  ];
+  for (const [k, v] of defaultWeights) {
+    db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(k, v);
+  }
+
+  // Migrate existing users to have new fields
+  migrateUsers(db);
+
+  // Seed / Configure Dedicated Administrator Account (PUJA)
+  seedDedicatedAdmin(db);
+
+  console.log('✅ Database engine ready');
+  return db;
+}
+
+/**
+ * Configure dedicated Administrator account (PUJA / lakumpooja808@gmail.com)
+ * with unlimited access and secure PBKDF2 hashing.
+ */
+function seedDedicatedAdmin(db) {
+  try {
+    const adminEmail = 'lakumpooja808@gmail.com';
+    const adminUsername = 'PUJA';
+    const adminPhone = '8758632908';
+    const adminPassword = 'Puja@2901';
+
+    const normalizedEmail = adminEmail.toLowerCase();
+    const normalizedUsername = adminUsername.toLowerCase();
+
+    // Check by email or username
+    let existing = db.prepare('SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(username) = ?').get(normalizedEmail, normalizedUsername);
+
+    const salt = existing?.salt || crypto.randomBytes(16).toString('hex');
+    const passwordHash = crypto.pbkdf2Sync(adminPassword, salt, 100000, 64, 'sha512').toString('hex');
+    const now = new Date().toISOString();
+
+    if (existing) {
+      db.prepare(`UPDATE users SET 
+        username = ?,
+        phone = ?,
+        email = ?,
+        password_hash = ?,
+        salt = ?,
+        role = 'admin',
+        audit_limit = 999999,
+        audit_status = 'available',
+        account_status = 'active'
+        WHERE id = ?`).run(
+        adminUsername,
+        adminPhone,
+        adminEmail,
+        passwordHash,
+        salt,
+        existing.id
+      );
+      console.log('✅ Dedicated Administrator Account updated & ready (PUJA / ' + adminEmail + ')');
+    } else {
+      const id = crypto.randomUUID();
+      db.prepare(`INSERT INTO users (id, username, phone, email, password_hash, salt, full_name, role,
+        audit_limit, audit_used, audit_status, account_status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'admin', 999999, 0, 'available', 'active', ?)`).run(
+        id,
+        adminUsername,
+        adminPhone,
+        adminEmail,
+        passwordHash,
+        salt,
+        'PUJA Administrator',
+        now
+      );
+      console.log('✅ Dedicated Administrator Account created (PUJA / ' + adminEmail + ')');
+    }
+  } catch (err) {
+    console.warn('Dedicated admin setup warning:', err.message);
+  }
+}
+
+module.exports = { getDB, initDatabase };

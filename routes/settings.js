@@ -1,0 +1,122 @@
+const express = require('express');
+const router = express.Router();
+const { getDB } = require('../database/init');
+const { testProvider, sanitizeAiError } = require('../services/aiService');
+const { requireAuth } = require('../services/authService');
+
+// GET /api/settings - Get all application settings and providers
+router.get('/', (req, res) => {
+  try {
+    const db = getDB();
+    const settingsRows = db.prepare('SELECT key, value FROM settings').all();
+    const settings = Object.fromEntries(settingsRows.map(r => [r.key, r.value]));
+
+    settings.weights = {
+      technical: Number(settings.score_weight_technical || 15),
+      onpage: Number(settings.score_weight_onpage || 15),
+      content: Number(settings.score_weight_content || 10),
+      indexability: Number(settings.score_weight_indexability || 12),
+      links: Number(settings.score_weight_links || 10),
+      performance: Number(settings.score_weight_performance || 10),
+      schema: Number(settings.score_weight_schema || 8),
+      images: Number(settings.score_weight_images || 5),
+      accessibility: Number(settings.score_weight_accessibility || 5),
+      security: Number(settings.score_weight_security || 5),
+      aiSearch: Number(settings.score_weight_aiSearch || settings.score_weight_ai_search || 5)
+    };
+
+    const providers = db.prepare('SELECT id, name, display_name, is_enabled, last_tested_at, last_test_status FROM api_providers').all();
+
+    res.json({ success: true, settings, providers });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/settings - Update application settings (Requires authentication)
+router.post('/', requireAuth, (req, res) => {
+  try {
+    const db = getDB();
+    const updates = req.body;
+
+    const stmt = db.prepare('INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)');
+    const updateMany = db.transaction((data) => {
+      for (const [k, v] of Object.entries(data)) {
+        stmt.run(k, String(v));
+      }
+    });
+
+    updateMany(updates);
+    res.json({ success: true, message: 'Settings saved successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/settings/providers/:name - Update API provider credentials (Requires authentication)
+router.post('/providers/:name', requireAuth, (req, res) => {
+  try {
+    const { api_key, api_secret, is_enabled, config } = req.body;
+    const db = getDB();
+
+    db.prepare(`UPDATE api_providers SET 
+      api_key = COALESCE(?, api_key),
+      api_secret = COALESCE(?, api_secret),
+      is_enabled = COALESCE(?, is_enabled),
+      config = COALESCE(?, config)
+      WHERE name = ?`).run(
+      api_key !== undefined ? api_key : null,
+      api_secret !== undefined ? api_secret : null,
+      is_enabled !== undefined ? (is_enabled ? 1 : 0) : null,
+      config ? JSON.stringify(config) : null,
+      req.params.name
+    );
+
+    res.json({ success: true, message: `Provider ${req.params.name} updated` });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/settings/providers/:name/test - Test connection
+router.post('/providers/:name/test', async (req, res) => {
+  const providerName = req.params.name;
+  let apiKey = req.body.api_key;
+
+  try {
+    const db = getDB();
+    const provider = db.prepare('SELECT * FROM api_providers WHERE name = ?').get(providerName);
+    
+    // Check request body, then environment variables, then database
+    if (!apiKey) {
+      if (providerName === 'groq') apiKey = process.env.GROQ_API_KEY;
+      else if (providerName === 'openai') apiKey = process.env.OPENAI_API_KEY;
+      else if (providerName === 'anthropic') apiKey = process.env.ANTHROPIC_API_KEY;
+      else if (providerName === 'gemini') apiKey = process.env.GEMINI_API_KEY;
+    }
+    if (!apiKey && provider?.api_key) {
+      apiKey = provider.api_key;
+    }
+
+    if (!apiKey) {
+      if (providerName === 'groq') {
+        return res.status(400).json({ ok: false, error: 'Groq API key is not configured.' });
+      }
+      return res.status(400).json({ ok: false, error: 'API key is required for testing' });
+    }
+
+    const result = await testProvider(providerName, apiKey, req.body.model);
+
+    if (provider) {
+      db.prepare('UPDATE api_providers SET last_tested_at = CURRENT_TIMESTAMP, last_test_status = ? WHERE name = ?')
+        .run(result.ok ? 'success' : 'failed', providerName);
+    }
+
+    res.json(result);
+  } catch (err) {
+    const safeError = sanitizeAiError(err, apiKey);
+    res.status(500).json({ ok: false, error: safeError });
+  }
+});
+
+module.exports = router;

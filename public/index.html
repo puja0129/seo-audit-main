@@ -1,0 +1,2183 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SEO Audit Platform & AI Intelligence Layer</title>
+  <meta name="description"
+    content="Professional SEO audit tool with AI-powered analysis. Crawl any website, detect technical SEO issues, and get actionable fixes with executive-level reporting.">
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    crossorigin="anonymous" referrerpolicy="no-referrer">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.8/purify.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <link rel="stylesheet" href="/css/app.css?v=3.0">
+</head>
+
+<body>
+
+  <!-- ─── Audit Running Background Layer (activated via body.audit-running) ─── -->
+  <div class="audit-running-bg" id="auditRunningBg" aria-hidden="true">
+    <div class="arb-gradient"></div>
+    <div class="arb-glow arb-glow-1"></div>
+    <div class="arb-glow arb-glow-2"></div>
+    <div class="arb-glow arb-glow-3"></div>
+    <div class="arb-particles" id="arbParticles"></div>
+    <div class="arb-scan-ring arb-ring-1"></div>
+    <div class="arb-scan-ring arb-ring-2"></div>
+    <div class="arb-scan-ring arb-ring-3"></div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Popup Message Box -->
+  <div id="popupMessageBox" class="popup-message-box" role="alertdialog" aria-live="assertive" aria-modal="true">
+    <div class="popup-message-header">
+      <span id="popupMessageTitle">Notice</span>
+      <button type="button" class="popup-message-close" aria-label="Close message" onclick="hidePopupMessage()">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <div id="popupMessageContent" class="popup-message-content"></div>
+  </div>
+
+  <!-- Mobile Sidebar Overlay -->
+  <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+  <!-- Mobile Top App Bar (Visible on mobile/tablet <= 1024px) -->
+  <header class="mobile-appbar">
+    <button id="sidebarToggle" class="sidebar-toggle-btn" aria-label="Open Navigation Menu">
+      <i class="fa-solid fa-bars"></i>
+    </button>
+    <div class="mobile-brand">
+      <div class="brand-icon-sm"><i class="fa-solid fa-brain"></i></div>
+      <span class="mobile-brand-title">SEO Audit AI</span>
+    </div>
+    <button class="btn btn-sm btn-primary mobile-quick-btn" onclick="openNewAuditModal()" aria-label="New Audit">
+      <i class="fa-solid fa-plus"></i>
+    </button>
+  </header>
+
+  <!-- ─── Full-Screen Authentication View (Displayed for Unauthenticated Visitors) ─── -->
+  <div id="authPageView" class="auth-page-view" style="display: none;">
+    <div class="auth-page-card">
+      <div class="auth-brand">
+        <div class="brand-icon-lg"><i class="fa-solid fa-brain"></i></div>
+        <h1 class="auth-title">SEO Audit AI</h1>
+        <p class="auth-subtitle">Intelligence Layer & Enterprise Search Diagnostics</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" id="tabBtnLogin" class="auth-tab-btn active" onclick="switchAuthPageTab('login')">
+          <i class="fa-solid fa-arrow-right-to-bracket"></i> <span>Sign In</span>
+        </button>
+        <button type="button" id="tabBtnRegister" class="auth-tab-btn" onclick="switchAuthPageTab('register')">
+          <i class="fa-solid fa-user-plus"></i> <span>Create Account</span>
+        </button>
+      </div>
+
+      <!-- Live Alert Box -->
+      <div id="authPageAlert" class="auth-alert" style="display: none;">
+        <i id="authAlertIcon" class="fa-solid fa-circle-exclamation"></i>
+        <span id="authAlertMessage"></span>
+      </div>
+
+      <!-- Sign In Form -->
+      <form id="authPageLoginForm" onsubmit="handleAuthPageLogin(event)" novalidate>
+        <div class="auth-form-group">
+          <label for="authPageLoginInput"><i class="fa-solid fa-user"></i> Username or Email Address</label>
+          <input type="text" id="authPageLoginInput" class="form-control" autocomplete="username" placeholder="Username or name@company.com">
+        </div>
+
+        <div class="auth-form-group">
+          <label for="authPageLoginPassword"><i class="fa-solid fa-lock"></i> Password</label>
+          <div class="input-password-wrapper">
+            <input type="password" id="authPageLoginPassword" class="form-control" autocomplete="current-password" placeholder="••••••••">
+            <button type="button" class="btn-pwd-toggle" onclick="togglePasswordVisibility('authPageLoginPassword', 'authPageLoginEye')" aria-label="Toggle password visibility">
+              <i id="authPageLoginEye" class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="auth-options-row">
+          <label class="auth-checkbox-label">
+            <input type="checkbox" id="authPageRememberMe" checked>
+            <span>Remember Me</span>
+          </label>
+          <span class="auth-hint-link" onclick="showSwalForgotPassword()">Forgot Password?</span>
+        </div>
+
+        <button type="submit" id="authPageLoginBtn" class="btn btn-primary auth-submit-btn">
+          <i class="fa-solid fa-arrow-right-to-bracket"></i> <span>Sign In to Platform</span>
+        </button>
+
+        <div class="auth-switch-prompt">
+          Don't have an account? <a href="javascript:void(0)" onclick="switchAuthPageTab('register')">Create Free Account</a>
+        </div>
+      </form>
+
+      <!-- Register Form -->
+      <form id="authPageRegisterForm" onsubmit="handleAuthPageRegister(event)" novalidate style="display: none;">
+        <div class="auth-form-group">
+          <label for="authPageRegName"><i class="fa-solid fa-id-card"></i> Full Name <span class="req">*</span></label>
+          <input type="text" id="authPageRegName" class="form-control" autocomplete="name" placeholder="Jane Doe" required minlength="2">
+        </div>
+
+        <div class="auth-form-row">
+          <div class="auth-form-group" style="flex: 1;">
+            <label for="authPageRegUsername"><i class="fa-solid fa-at"></i> Username <span class="req">*</span></label>
+            <input type="text" id="authPageRegUsername" class="form-control" required autocomplete="username" minlength="3" maxlength="30" pattern="[a-zA-Z0-9_.\-]+" placeholder="your_username">
+          </div>
+          <div class="auth-form-group" style="flex: 1;">
+            <label for="authPageRegPhone"><i class="fa-solid fa-phone"></i> Mobile Phone <span class="req">*</span></label>
+            <input type="tel" id="authPageRegPhone" class="form-control" required autocomplete="tel" placeholder="+1 234 567 8900">
+          </div>
+        </div>
+
+        <div class="auth-form-group">
+          <label for="authPageRegEmail"><i class="fa-solid fa-envelope"></i> Email Address <span class="req">*</span></label>
+          <input type="email" id="authPageRegEmail" class="form-control" required autocomplete="email" placeholder="name@company.com">
+        </div>
+
+        <div class="auth-form-row">
+          <div class="auth-form-group" style="flex: 1;">
+            <label for="authPageRegPassword"><i class="fa-solid fa-lock"></i> Password <span class="req">*</span></label>
+            <div class="input-password-wrapper">
+              <input type="password" id="authPageRegPassword" class="form-control" required minlength="8" autocomplete="new-password" placeholder="Min. 8 characters">
+              <button type="button" class="btn-pwd-toggle" onclick="togglePasswordVisibility('authPageRegPassword', 'authPageRegEye')" aria-label="Toggle password visibility">
+                <i id="authPageRegEye" class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
+          <div class="auth-form-group" style="flex: 1;">
+            <label for="authPageRegConfirm"><i class="fa-solid fa-lock"></i> Confirm <span class="req">*</span></label>
+            <div class="input-password-wrapper">
+              <input type="password" id="authPageRegConfirm" class="form-control" required minlength="8" autocomplete="new-password" placeholder="Re-enter password">
+              <button type="button" class="btn-pwd-toggle" onclick="togglePasswordVisibility('authPageRegConfirm', 'authPageRegConfirmEye')" aria-label="Toggle password visibility">
+                <i id="authPageRegConfirmEye" class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="auth-terms-box">
+          <label class="auth-checkbox-label">
+            <input type="checkbox" id="authPageTermsCheck" required>
+            <span>I agree to the <a href="javascript:void(0)" onclick="showSwalTerms()">Terms of Service</a> & <a href="javascript:void(0)" onclick="showSwalPrivacy()">Privacy Policy</a></span>
+          </label>
+        </div>
+
+        <div class="auth-quota-notice">
+          <i class="fa-solid fa-shield-halved"></i>
+          <span>Includes <strong>1 Free Comprehensive SEO Audit</strong> with AI Strategy & PDF Report. Single-device binding.</span>
+        </div>
+
+        <button type="submit" id="authPageRegBtn" class="btn btn-primary auth-submit-btn">
+          <i class="fa-solid fa-user-plus"></i> <span>Create Free Account</span>
+        </button>
+
+        <div class="auth-switch-prompt">
+          Already have an account? <a href="javascript:void(0)" onclick="switchAuthPageTab('login')">Sign In</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="app-container" id="mainAppView" style="display: none;">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="mainSidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon"><i class="fa-solid fa-brain"></i></div>
+          <div class="brand-text">
+            <h1>SEO Audit AI</h1>
+            <span>Intelligence Layer</span>
+          </div>
+        </div>
+        <button class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Close Menu">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <nav class="nav-links">
+        <a class="nav-item active" data-view="dashboard" href="javascript:void(0)" role="button"
+          onclick="navigate('dashboard')">
+          <i class="fa-solid fa-gauge-high"></i>
+          <span>Dashboard</span>
+        </a>
+        <a class="nav-item" data-view="audit-overview" href="javascript:void(0)" role="button"
+          onclick="navigate('audit-overview')">
+          <i class="fa-solid fa-chart-pie"></i>
+          <span>Audit Overview</span>
+        </a>
+        <a class="nav-item" data-view="ai-intelligence" href="javascript:void(0)" role="button"
+          onclick="navigate('ai-intelligence')">
+          <i class="fa-solid fa-microchip"></i>
+          <span>AI Intelligence</span>
+          <span class="badge badge-high">AI</span>
+        </a>
+        <a class="nav-item" data-view="site-health" href="javascript:void(0)" role="button"
+          onclick="navigate('site-health')">
+          <i class="fa-solid fa-heart-pulse"></i>
+          <span>Site Health</span>
+        </a>
+        <a class="nav-item" data-view="pages-explorer" href="javascript:void(0)" role="button"
+          onclick="navigate('pages-explorer')">
+          <i class="fa-solid fa-file-lines"></i>
+          <span>Page Explorer</span>
+        </a>
+        <a class="nav-item" data-view="issues-engine" href="javascript:void(0)" role="button"
+          onclick="navigate('issues-engine')">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span>Issues Engine</span>
+        </a>
+        <a class="nav-item" data-view="ai-chat" href="javascript:void(0)" role="button" onclick="navigate('ai-chat')">
+          <i class="fa-solid fa-comments"></i>
+          <span>AI Assistant</span>
+        </a>
+        <a class="nav-item" data-view="backlinks" href="javascript:void(0)" role="button"
+          onclick="navigate('backlinks')">
+          <i class="fa-solid fa-link"></i>
+          <span>Backlinks</span>
+        </a>
+        <a class="nav-item" data-view="competitor" href="javascript:void(0)" role="button"
+          onclick="navigate('competitor')">
+          <i class="fa-solid fa-scale-balanced"></i>
+          <span>Competitor Audit</span>
+        </a>
+        <a class="nav-item" data-view="history" href="javascript:void(0)" role="button"
+          onclick="navigate('history')">
+          <i class="fa-solid fa-code-compare"></i>
+          <span>History & Deltas</span>
+        </a>
+        <a class="nav-item" data-view="reports" href="javascript:void(0)" role="button" onclick="navigate('reports')">
+          <i class="fa-solid fa-file-arrow-down"></i>
+          <span>Reports & Export</span>
+        </a>
+        <a class="nav-item" data-view="settings" href="javascript:void(0)" role="button" onclick="navigate('settings')">
+          <i class="fa-solid fa-sliders"></i>
+          <span>Settings</span>
+        </a>
+        <a class="nav-item" data-view="admin" href="javascript:void(0)" role="button" onclick="navigate('admin')" id="adminNavItem" style="display: none;">
+          <i class="fa-solid fa-user-shield"></i>
+          <span>Admin Panel</span>
+        </a>
+      </nav>
+
+      <!-- Active Audit Selector -->
+      <div class="sidebar-audit-selector">
+        <label>ACTIVE AUDIT</label>
+        <select id="globalAuditSelect" class="form-control" onchange="switchAudit(this.value)">
+          <option value="">No Audit Selected</option>
+        </select>
+      </div>
+
+      <!-- Sidebar Auth Widget (Mobile & Desktop quick access) -->
+      <div class="sidebar-auth-section" id="sidebarAuthSection" style="padding: 1rem; margin: 0.75rem 0.75rem 1rem; border-top: 1px solid var(--border); border-radius: 8px; background: rgba(141, 180, 214, 0.08);">
+        <div id="sidebarGuestMenu" style="display: flex; flex-direction: column; gap: 0.5rem;">
+          <button type="button" class="btn btn-sm btn-primary" onclick="openAuthModal('login'); if (typeof closeSidebar === 'function') closeSidebar();" style="width: 100%; justify-content: center;">
+            <i class="fa-solid fa-arrow-right-to-bracket"></i> <span>Sign In</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="openAuthModal('register'); if (typeof closeSidebar === 'function') closeSidebar();" style="width: 100%; justify-content: center;">
+            <i class="fa-solid fa-user-plus"></i> <span>Register Free</span>
+          </button>
+        </div>
+        <div id="sidebarUserMenu" style="display: none; flex-direction: column; gap: 0.5rem;">
+          <div style="font-size: 0.72rem; color: var(--secondary); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">Logged In As</div>
+          <div id="sidebarUserEmail" style="font-size: 0.82rem; font-weight: 700; color: #0EA5E9; word-break: break-all;"></div>
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="handleLogout()" style="width: 100%; justify-content: center; margin-top: 0.25rem;">
+            <i class="fa-solid fa-right-from-bracket"></i> <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Topbar Header -->
+      <header class="topbar">
+        <div class="topbar-title">
+          <h2 id="viewTitle">Dashboard & Launcher</h2>
+          <p id="viewSubtitle">Start a new website SEO crawl or view recent audits</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-primary" onclick="openNewAuditModal()">
+            <i class="fa-solid fa-plus"></i> <span>New SEO Audit</span>
+          </button>
+          <button id="reanalyzeAiBtn" class="btn btn-secondary" style="display: none;" onclick="triggerAIAnalysis()">
+            <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--primary);"></i> <span>Run AI Analysis</span>
+          </button>
+          <button id="editAuditBtn" class="btn btn-secondary" style="display: none;" onclick="openEditAuditModal()" title="Edit audit details">
+            <i class="fa-solid fa-pen-to-square"></i> <span>Edit</span>
+          </button>
+          <button id="rerunAuditBtn" class="btn btn-secondary" style="display: none;" onclick="rerunCurrentAudit()" title="Re-scan this audit">
+            <i class="fa-solid fa-rotate"></i> <span>Re-run</span>
+          </button>
+          <button id="deleteAuditBtn" class="btn btn-sm" style="display: none; color: var(--critical); border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.05);" onclick="deleteCurrentAudit()" title="Delete active audit">
+            <i class="fa-solid fa-trash"></i> <span>Delete</span>
+          </button>
+          <div id="authHeaderWidget" style="display: flex; align-items: center; gap: 0.5rem; margin-left: 0.5rem;">
+            <div id="authUserMenu" style="display: none; align-items: center; gap: 0.5rem;">
+              <span id="authUserRoleBadge" class="role-badge role-user">USER</span>
+              <span id="authUserEmail" style="font-size: 0.82rem; font-weight: 700; color: var(--text-dark); background: var(--surface-alt); padding: 0.3rem 0.75rem; border-radius: 9999px; border: 1px solid var(--border);"></span>
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="handleLogout()" title="Sign Out" style="padding: 0.35rem 0.75rem; display: flex; align-items: center; gap: 0.35rem;">
+                <i class="fa-solid fa-right-from-bracket"></i> <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- ─── 1. VIEW: Dashboard / New Audit Launcher ────────────────────────── -->
+      <section id="view-dashboard" class="view-section">
+
+        <!-- Audit Status Banner (shown when logged in) -->
+        <div id="auditStatusBanner" style="display: none; margin-bottom: 1rem;">
+          <!-- Available -->
+          <div id="auditStatusAvailable" style="display: none; background: linear-gradient(135deg, rgba(16,185,129,0.08), rgba(16,185,129,0.04)); border: 1px solid rgba(16,185,129,0.3); border-radius: 12px; padding: 1rem 1.25rem; display: flex; align-items: center; gap: 0.75rem;">
+            <div style="width: 36px; height: 36px; background: rgba(16,185,129,0.15); border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <i class="fa-solid fa-circle-check" style="color: #10B981; font-size: 1.1rem;"></i>
+            </div>
+            <div style="flex: 1;">
+              <div style="font-weight: 700; font-size: 0.95rem; color: #059669;">SEO Audit Available</div>
+              <div style="font-size: 0.82rem; color: #064E3B; margin-top: 0.15rem;">You have <strong>1 audit remaining</strong>. Enter a URL above and click START AUDIT to use it.</div>
+            </div>
+            <span style="background: #10B981; color: #fff; font-size: 0.75rem; font-weight: 700; padding: 0.25rem 0.65rem; border-radius: 20px;">1 REMAINING</span>
+          </div>
+          <!-- Locked -->
+          <div id="auditStatusLocked" style="display: none; background: linear-gradient(135deg, rgba(239,68,68,0.08), rgba(239,68,68,0.04)); border: 1px solid rgba(239,68,68,0.3); border-radius: 12px; padding: 1rem 1.25rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.6rem;">
+              <div style="width: 36px; height: 36px; background: rgba(239,68,68,0.12); border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <i class="fa-solid fa-lock" style="color: #EF4444; font-size: 1.1rem;"></i>
+              </div>
+              <div>
+                <div style="font-weight: 700; font-size: 0.95rem; color: #DC2626;">Your SEO Audit Has Already Been Used</div>
+                <div style="font-size: 0.82rem; color: #7F1D1D; margin-top: 0.15rem;">This account includes one SEO audit. Your audit was already completed and this account is now locked for further audits.</div>
+              </div>
+            </div>
+            <div style="font-size: 0.8rem; color: #991B1B; background: rgba(239,68,68,0.06); border-radius: 6px; padding: 0.5rem 0.75rem;">
+              <i class="fa-solid fa-circle-info" style="margin-right: 0.35rem;"></i>
+              To run another audit, please contact support or register a new account.
+            </div>
+          </div>
+          <!-- Device Blocked -->
+          <div id="auditStatusDeviceBlocked" style="display: none; background: linear-gradient(135deg, rgba(245,158,11,0.08), rgba(245,158,11,0.04)); border: 1px solid rgba(245,158,11,0.35); border-radius: 12px; padding: 1rem 1.25rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+              <div style="width: 36px; height: 36px; background: rgba(245,158,11,0.12); border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <i class="fa-solid fa-shield-halved" style="color: #F59E0B; font-size: 1.1rem;"></i>
+              </div>
+              <div>
+                <div style="font-weight: 700; font-size: 0.95rem; color: #B45309;">Device Not Authorized</div>
+                <div style="font-size: 0.82rem; color: #78350F; margin-top: 0.15rem;">This account is already linked to another device. For security reasons, the SEO Audit Tool cannot be accessed from this device.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ─── REAL-TIME SEO AUDIT COMMAND CENTER ─── -->
+        <div id="auditOverlay" class="audit-command-center" role="region" aria-label="SEO Audit in Progress" style="display: none;">
+
+          <!-- Active Processing Body (hidden when complete/failure shows) -->
+          <div id="auditActiveBody">
+
+            <!-- 1. Primary "Audit In Progress" Container -->
+            <div class="cmd-audit-card">
+              <!-- Header Row -->
+              <div class="cmd-header-row">
+                <div class="cmd-header-left">
+                  <span class="cmd-pulse-dot"></span>
+                  <div class="brand-badge"><i class="fa-solid fa-satellite-dish"></i> ACTIVE AUDIT SCANNER</div>
+                  <h3 id="auditOverlayTitle" class="cmd-audit-title">SEO Audit Mission <span class="cmd-accent-text">In Progress</span></h3>
+                </div>
+                <div class="cmd-header-right">
+                  <span class="cmd-mode-badge" id="cmdModeBadge"><i class="fa-solid fa-bolt"></i> Live Crawl Active</span>
+                  <div class="audit-reassurance-box" id="auditReassurance">
+                    <i class="fa-solid fa-clock"></i>
+                    <span id="auditReassuranceText">Analyzing page signals...</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Main Content: Ring + Target + Progress Bar -->
+              <div class="cmd-main-grid">
+                <!-- Circular Progress Ring (Compact, subtle glow, smooth) -->
+                <div class="cmd-ring-col">
+                  <div class="radar-container" id="radarContainer">
+                    <div class="radar-hud-bracket radar-hud-tl"></div>
+                    <div class="radar-hud-bracket radar-hud-tr"></div>
+                    <div class="radar-hud-bracket radar-hud-bl"></div>
+                    <div class="radar-hud-bracket radar-hud-br"></div>
+                    <div class="radar-ring"></div>
+                    <div class="radar-ring"></div>
+                    <div class="radar-ring"></div>
+                    <div class="radar-sweep"></div>
+                    <div class="radar-orbit"></div>
+                    <div class="radar-core">
+                      <span class="radar-core-pct" id="radarCenterPct">0%</span>
+                      <span class="radar-core-label" id="radarCenterLabel">SCANNING</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Info Column: Target URL + Status + Horizontal Progress Bar -->
+                <div class="cmd-info-col">
+                  <!-- Target URL Box -->
+                  <div class="cmd-target-box">
+                    <div class="cmd-box-label"><i class="fa-solid fa-globe"></i> TARGET WEBSITE</div>
+                    <div class="audit-target-url" id="auditOverlayUrl">—</div>
+                  </div>
+
+                  <!-- Current Process & Real-time Progress Bar -->
+                  <div class="cmd-progress-box">
+                    <div class="cmd-progress-meta-row">
+                      <div class="cmd-process-info">
+                        <span class="cmd-process-dot"></span>
+                        <span class="cmd-process-label">CURRENT PROCESS:</span>
+                        <span id="auditProgressStatus"><i class="fa-solid fa-spinner fa-spin"></i> Initializing crawl engine...</span>
+                      </div>
+                      <span class="cmd-pct-badge" id="auditProgressPct">0%</span>
+                    </div>
+                    <div class="audit-progress-wrap">
+                      <div class="audit-progress-bar-track">
+                        <div class="audit-progress-bar-fill" id="auditProgressFill" style="width: 0%;"></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Currently Crawling Page URL -->
+                  <div class="audit-current-url-box">
+                    <i class="fa-solid fa-spider"></i>
+                    <span class="url-label">Crawling Target:</span>
+                    <span class="url-value" id="auditCurrentUrl">—</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Four Live Metric Boxes -->
+            <div class="audit-stats-grid">
+              <div class="audit-stat-chip chip-discovered">
+                <div class="stat-chip-top">
+                  <span class="chip-label">DISCOVERED</span>
+                  <i class="fa-solid fa-compass"></i>
+                </div>
+                <span class="chip-value" id="statPagesDiscovered">0</span>
+              </div>
+              <div class="audit-stat-chip chip-analyzed">
+                <div class="stat-chip-top">
+                  <span class="chip-label">ANALYZED</span>
+                  <i class="fa-solid fa-file-circle-check"></i>
+                </div>
+                <span class="chip-value" id="statPagesAnalyzed">0</span>
+              </div>
+              <div class="audit-stat-chip chip-issues">
+                <div class="stat-chip-top">
+                  <span class="chip-label">ISSUES</span>
+                  <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <span class="chip-value" id="statIssuesFound">0</span>
+              </div>
+              <div class="audit-stat-chip chip-critical">
+                <div class="stat-chip-top">
+                  <span class="chip-label">CRITICAL</span>
+                  <i class="fa-solid fa-shield-virus"></i>
+                </div>
+                <span class="chip-value" id="statCriticalFound">0</span>
+              </div>
+            </div>
+
+          </div><!-- /#auditActiveBody -->
+
+          <!-- Completion State (hidden initially) -->
+          <div class="audit-complete-state" id="auditCompleteState">
+            <div class="complete-score-ring" id="completeScoreRing" style="--final-score: 0;">
+              <div class="complete-score-inner">
+                <span class="final-num" id="completeScoreNum">0</span>
+                <span class="final-denom">/100</span>
+                <div class="final-grade" id="completeScoreGrade">EXCELLENT</div>
+              </div>
+            </div>
+            <div class="complete-summary">
+              <h3>Mission Complete!</h3>
+              <p>All 8 audit stages and calculations finished. Loading your scorecard...</p>
+            </div>
+            <div class="complete-checks-grid" id="completeChecksGrid">
+              <div class="complete-check-item"><i class="fa-solid fa-circle-check"></i> Host Connected & Verified</div>
+              <div class="complete-check-item"><i class="fa-solid fa-circle-check"></i> Robots & Sitemap Parsed</div>
+              <div class="complete-check-item"><i class="fa-solid fa-circle-check"></i> All Webpages Crawled</div>
+              <div class="complete-check-item"><i class="fa-solid fa-circle-check"></i> On-Page Meta & Headings</div>
+              <div class="complete-check-item"><i class="fa-solid fa-circle-check"></i> Technical Signals Tested</div>
+              <div class="complete-check-item"><i class="fa-solid fa-circle-check"></i> Link Equity Mapped</div>
+              <div class="complete-check-item"><i class="fa-solid fa-circle-check"></i> SEO Issues Evaluated</div>
+              <div class="complete-check-item"><i class="fa-solid fa-circle-check"></i> AI Strategy Generated</div>
+            </div>
+          </div>
+
+          <!-- Failure State (hidden initially) -->
+          <div class="audit-failure-state" id="auditFailureState">
+            <div class="failure-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <div class="failure-body">
+              <h3>Audit Interrupted</h3>
+              <p id="auditFailureMsg">An error occurred during the crawl. Please check the URL and try again.</p>
+              <div id="auditPartialMsg" style="display:none;">
+                <i class="fa-solid fa-circle-info"></i> Partial data may have been collected. Check the dashboard.
+              </div>
+            </div>
+            <div class="failure-actions">
+              <button class="btn btn-primary" id="auditRetryBtn"><i class="fa-solid fa-rotate-right"></i> Retry Mission</button>
+              <button class="btn btn-secondary" onclick="hideAuditOverlay(); navigate('dashboard');"><i class="fa-solid fa-house"></i> Return to Dashboard</button>
+            </div>
+          </div>
+
+        </div><!-- /#auditOverlay -->
+
+        <!-- Hero Launcher Card (Collapsed/hidden when audit is running) -->
+        <div class="card card-launcher" id="quickAuditLauncher"
+          style="background: linear-gradient(135deg, rgba(141,180,214,0.14), #FFFFFF); border: 1px solid #D6E6F2;">
+          <div style="max-width: 800px;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+              <h2 style="font-size: 1.45rem; font-weight: 800; color: var(--text-dark); margin: 0;">Audit & Optimize Any
+                Website with AI</h2>
+
+              <!-- Environment Mode Selector -->
+              <div class="mode-toggle-group">
+                <button type="button" id="modeBtnLive" class="mode-btn active" onclick="setAuditMode('live')">
+                  <i class="fa-solid fa-globe"></i> Live Website
+                </button>
+                <button type="button" id="modeBtnLocal" class="mode-btn" onclick="setAuditMode('local')">
+                  <i class="fa-solid fa-laptop-code"></i> Local Dev Server
+                </button>
+              </div>
+            </div>
+
+            <p style="color: var(--secondary); margin-bottom: 1rem; line-height: 1.5; font-size: 0.88rem;" id="launcherModeDesc">
+              <strong>Live Mode:</strong> Deep-crawls public domains, validates SSL/HTTPS certificates, robots.txt, XML
+              sitemaps, mobile viewport, canonicals, and Core Web Vitals.
+            </p>
+
+            <form id="quickAuditForm" onsubmit="handleQuickAudit(event); return false;" novalidate
+              style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+              <input type="text" id="quickUrl" class="form-control" style="flex: 1; min-width: 280px;"
+                placeholder="Enter domain or URL (e.g. example.com or https://example.com)">
+              <button type="submit" id="quickAuditSubmitBtn" class="btn btn-primary" style="padding: 0.65rem 1.4rem;">
+                <i class="fa-solid fa-magnifying-glass"></i> START AUDIT
+              </button>
+            </form>
+
+            <div style="margin-top: 0.65rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;"
+              id="quickSampleRow">
+              <small style="color: var(--secondary); font-weight: 600;">Try sample (1-click):</small>
+              <button type="button" class="btn btn-sm btn-secondary" style="font-size: 0.78rem; padding: 0.2rem 0.6rem;"
+                onclick="startSampleAudit('example.com')">example.com</button>
+              <button type="button" class="btn btn-sm btn-secondary" style="font-size: 0.78rem; padding: 0.2rem 0.6rem;"
+                onclick="startSampleAudit('wikipedia.org')">wikipedia.org</button>
+              <button type="button" class="btn btn-sm btn-secondary" style="font-size: 0.78rem; padding: 0.2rem 0.6rem;"
+                onclick="startSampleAudit('http://localhost:3000')"><i class="fa-solid fa-laptop-code"></i>
+                localhost:3000</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lower Workspace Grid: Recent Audits + Audit Activity Stream / Registrations -->
+        <div class="dashboard-lower-grid">
+          <!-- Recent Audits List (Constrained with Local Internal Scroll) -->
+          <div class="card card-recent-audits">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-clock-rotate-left"></i> Recent Website Audits</h3>
+              <button class="btn btn-sm btn-secondary" onclick="loadAudits()"><i class="fa-solid fa-rotate"></i>
+                Refresh</button>
+            </div>
+            <div class="table-responsive audit-table-container">
+              <table class="table-compact">
+                <thead>
+                  <tr>
+                    <th>Target Domain</th>
+                    <th>Status</th>
+                    <th>Health Score</th>
+                    <th>Pages Scanned</th>
+                    <th>Issues</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="recentAuditsTbody">
+                  <tr>
+                    <td colspan="7" style="text-align: center; color: var(--secondary);">Loading audits...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Audit Activity & Live Stream (Constrained with Local Internal Scroll) -->
+          <div class="card card-audit-activity" id="dashboardActivityCard">
+            <div class="card-header">
+              <div class="dash-activity-header-tabs">
+                <button type="button" class="dash-subtab-btn active" id="dashTabStream" onclick="switchDashLowerTab('stream')">
+                  <i class="fa-solid fa-terminal"></i> Live Audit Activity
+                </button>
+                <button type="button" class="dash-subtab-btn" id="dashTabUsers" onclick="switchDashLowerTab('users')">
+                  <i class="fa-solid fa-user-plus"></i> User Registrations
+                </button>
+              </div>
+              <span class="pill badge-info" id="activityLiveIndicator">LIVE</span>
+            </div>
+
+            <!-- Pane 1: Live Stream & 8-Stage Objectives -->
+            <div class="activity-card-pane" id="dashPaneStream">
+              <!-- Compact 8-Stage Progress Indicators -->
+              <div class="compact-stages-bar">
+                <div class="audit-stage-item stage-active" id="ov-stage-1" title="Host Handshake & Discovery">
+                  <div class="stage-icon"><i class="fa-solid fa-spinner fa-spin"></i></div>
+                  <span class="stage-text">1. Handshake</span>
+                </div>
+                <div class="audit-stage-item stage-pending" id="ov-stage-2" title="Robots.txt & Sitemap Index">
+                  <div class="stage-icon"><i class="fa-solid fa-circle"></i></div>
+                  <span class="stage-text">2. Robots</span>
+                </div>
+                <div class="audit-stage-item stage-pending" id="ov-stage-3" title="Deep Multi-Page Crawler">
+                  <div class="stage-icon"><i class="fa-solid fa-circle"></i></div>
+                  <span class="stage-text">3. Crawler</span>
+                </div>
+                <div class="audit-stage-item stage-pending" id="ov-stage-4" title="On-Page Meta & Headings">
+                  <div class="stage-icon"><i class="fa-solid fa-circle"></i></div>
+                  <span class="stage-text">4. On-Page</span>
+                </div>
+                <div class="audit-stage-item stage-pending" id="ov-stage-5" title="Technical Signals & Speed">
+                  <div class="stage-icon"><i class="fa-solid fa-circle"></i></div>
+                  <span class="stage-text">5. Technical</span>
+                </div>
+                <div class="audit-stage-item stage-pending" id="ov-stage-6" title="Link Equity & Backlinks">
+                  <div class="stage-icon"><i class="fa-solid fa-circle"></i></div>
+                  <span class="stage-text">6. Links</span>
+                </div>
+                <div class="audit-stage-item stage-pending" id="ov-stage-7" title="SEO Issue Engine Rules">
+                  <div class="stage-icon"><i class="fa-solid fa-circle"></i></div>
+                  <span class="stage-text">7. Issues</span>
+                </div>
+                <div class="audit-stage-item stage-pending" id="ov-stage-8" title="AI Strategy & Scorecard">
+                  <div class="stage-icon"><i class="fa-solid fa-circle"></i></div>
+                  <span class="stage-text">8. AI Strategy</span>
+                </div>
+              </div>
+
+              <!-- Live Terminal Stream -->
+              <div class="audit-activity-feed" id="auditActivityFeed">
+                <div class="activity-item act-active">
+                  <i class="fa-solid fa-spinner fa-spin act-icon"></i>
+                  <span class="act-text">Audit engine ready. Active monitoring enabled.</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Pane 2: Recent User Registrations (Visible when Registrations tab is clicked) -->
+            <div class="activity-card-pane" id="dashPaneUsers" style="display: none;">
+              <div class="table-responsive audit-table-container">
+                <table class="table-compact">
+                  <thead>
+                    <tr>
+                      <th>Username</th>
+                      <th>Email</th>
+                      <th>Role</th>
+                      <th>Registered</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dashRecentUsersTbody">
+                    <tr><td colspan="4" style="text-align: center; color: var(--secondary);">Loading users...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── ADMIN VIEW ─────────────────────────────────────────────────────── -->
+      <section id="view-admin" class="view-section" style="display: none;">
+        <!-- AI Intelligence Layer Ambient Glow -->
+        <div class="admin-ai-backdrop" aria-hidden="true"></div>
+
+        <!-- Admin Navigation Sub-Tabs -->
+        <div class="admin-tab-nav animate-stagger-1">
+          <button type="button" class="admin-tab-btn active" id="adminBtn-overview" onclick="switchAdminSubTab('overview')">
+            <i class="fa-solid fa-chart-pie"></i> <span>Overview</span>
+          </button>
+          <button type="button" class="admin-tab-btn" id="adminBtn-users" onclick="switchAdminSubTab('users')">
+            <i class="fa-solid fa-users"></i> <span>User Management</span>
+          </button>
+          <button type="button" class="admin-tab-btn" id="adminBtn-audits" onclick="switchAdminSubTab('audits')">
+            <i class="fa-solid fa-magnifying-glass-chart"></i> <span>All SEO Audits</span>
+          </button>
+          <button type="button" class="admin-tab-btn" id="adminBtn-reports" onclick="switchAdminSubTab('reports')">
+            <i class="fa-solid fa-file-pdf"></i> <span>Reports & PDFs</span>
+          </button>
+          <button type="button" class="admin-tab-btn" id="adminBtn-ai" onclick="switchAdminSubTab('ai')">
+            <i class="fa-solid fa-microchip"></i> <span>AI Analysis</span>
+          </button>
+          <button type="button" class="admin-tab-btn" id="adminBtn-activity" onclick="switchAdminSubTab('activity')">
+            <i class="fa-solid fa-clock-rotate-left"></i> <span>System Activity</span>
+          </button>
+        </div>
+
+        <!-- 1. SUB-TAB: Overview -->
+        <div id="adminTab-overview" class="admin-section-pane active">
+          <!-- Live Metrics Grid -->
+          <div id="adminOverviewStatsRow" class="grid-4 animate-stagger-2" style="margin-bottom: 1.5rem;">
+            <div class="stat-card">
+              <div class="stat-title">Total Users <i class="fa-solid fa-users"></i></div>
+              <div class="stat-value" id="admStatTotalUsers">0</div>
+              <div class="stat-sub" id="admStatActiveUsers">0 Active</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-title">Total Audits Run <i class="fa-solid fa-chart-line"></i></div>
+              <div class="stat-value" id="admStatTotalAudits">0</div>
+              <div class="stat-sub" id="admStatCompletedAudits">0 Completed</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-title">Websites Audited <i class="fa-solid fa-globe"></i></div>
+              <div class="stat-value" id="admStatTotalWebsites">0</div>
+              <div class="stat-sub">Unique Domains</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-title">Generated Reports <i class="fa-solid fa-file-invoice"></i></div>
+              <div class="stat-value" id="admStatTotalReports">0</div>
+              <div class="stat-sub">PDFs & Excel</div>
+            </div>
+          </div>
+
+          <!-- Side-by-Side Recent Lists -->
+          <div class="admin-recent-grid animate-stagger-3">
+            <!-- Recent Audits -->
+            <div class="card">
+              <div class="card-header">
+                <h3><i class="fa-solid fa-history"></i> Recent Platform Audits</h3>
+                <button class="btn btn-sm btn-secondary" onclick="switchAdminSubTab('audits')">View All</button>
+              </div>
+              <div style="overflow-x: auto; width: 100%; min-width: 0;">
+                <table class="table" style="font-size: 0.82rem;">
+                  <thead>
+                    <tr>
+                      <th>Website</th>
+                      <th>Owner</th>
+                      <th>Score</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admRecentAuditsTbody">
+                    <tr><td colspan="4" style="text-align: center; color: var(--secondary);">Loading...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Recent Registrations -->
+            <div class="card">
+              <div class="card-header">
+                <h3><i class="fa-solid fa-user-plus"></i> Recent User Registrations</h3>
+                <button class="btn btn-sm btn-secondary" onclick="switchAdminSubTab('users')">View All</button>
+              </div>
+              <div style="overflow-x: auto; width: 100%; min-width: 0;">
+                <table class="table" style="font-size: 0.82rem;">
+                  <thead>
+                    <tr>
+                      <th>Username</th>
+                      <th>Email</th>
+                      <th>Role</th>
+                      <th>Registered</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admRecentUsersTbody">
+                    <tr><td colspan="4" style="text-align: center; color: var(--secondary);">Loading...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. SUB-TAB: User Management -->
+        <div id="adminTab-users" class="admin-section-pane">
+          <div class="card">
+            <div class="card-header" style="flex-wrap: wrap; gap: 0.75rem;">
+              <div>
+                <h3><i class="fa-solid fa-users-gear"></i> All Registered Accounts</h3>
+                <p style="font-size: 0.82rem; color: var(--secondary); margin-top: 0.2rem;">Inspect user quotas, single-device bindings, and manage account statuses.</p>
+              </div>
+              <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <input type="text" id="adminUserSearchInput" class="form-control" placeholder="Search user or email..." oninput="filterAdminUsersTable(this.value)" style="width: 220px; font-size: 0.82rem;">
+                <button class="btn btn-sm btn-secondary" onclick="loadAdminUsers()">
+                  <i class="fa-solid fa-rotate"></i> Refresh
+                </button>
+              </div>
+            </div>
+            <div id="adminUsersContainer" style="overflow-x: auto;">
+              <div style="text-align:center; padding: 2rem; color: var(--secondary);">
+                <i class="fa-solid fa-spinner fa-spin"></i> Loading users...
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. SUB-TAB: All SEO Audits -->
+        <div id="adminTab-audits" class="admin-section-pane">
+          <div class="card">
+            <div class="card-header" style="flex-wrap: wrap; gap: 0.75rem;">
+              <div>
+                <h3><i class="fa-solid fa-magnifying-glass-chart"></i> System-Wide SEO Audits</h3>
+                <p style="font-size: 0.82rem; color: var(--secondary); margin-top: 0.2rem;">All audits run across every client domain and user account.</p>
+              </div>
+              <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <input type="text" id="adminAuditSearchInput" class="form-control" placeholder="Search domain or user..." oninput="filterAdminAuditsTable(this.value)" style="width: 220px; font-size: 0.82rem;">
+                <button class="btn btn-sm btn-secondary" onclick="loadAdminAudits()">
+                  <i class="fa-solid fa-rotate"></i> Refresh
+                </button>
+              </div>
+            </div>
+            <div id="adminAuditsContainer" style="overflow-x: auto;">
+              <div style="text-align:center; padding: 2rem; color: var(--secondary);">
+                <i class="fa-solid fa-spinner fa-spin"></i> Loading all system audits...
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. SUB-TAB: Reports & PDFs -->
+        <div id="adminTab-reports" class="admin-section-pane">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3><i class="fa-solid fa-file-pdf"></i> Generated Executive Reports & PDFs</h3>
+                <p style="font-size: 0.82rem; color: var(--secondary); margin-top: 0.2rem;">Direct access to all generated PDF and Excel reports with administrator clearance.</p>
+              </div>
+              <button class="btn btn-sm btn-secondary" onclick="loadAdminReports()">
+                <i class="fa-solid fa-rotate"></i> Refresh
+              </button>
+            </div>
+            <div id="adminReportsContainer" style="overflow-x: auto;">
+              <div style="text-align:center; padding: 2rem; color: var(--secondary);">
+                <i class="fa-solid fa-spinner fa-spin"></i> Loading reports catalog...
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. SUB-TAB: AI Analysis -->
+        <div id="adminTab-ai" class="admin-section-pane">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-microchip"></i> AI Engine & Model Intelligence Status</h3>
+            </div>
+            <div style="padding: 1.5rem;">
+              <div class="grid-3" style="gap: 1rem; margin-bottom: 1.5rem;">
+                <div class="stat-card">
+                  <div class="stat-title">Active AI Provider <i class="fa-solid fa-brain"></i></div>
+                  <div class="stat-value" style="font-size: 1.25rem; color: var(--primary-dark);">OpenAI / GPT-4o</div>
+                  <div class="stat-sub">Deterministic Fallback Ready</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-title">Analysis Mode <i class="fa-solid fa-bolt"></i></div>
+                  <div class="stat-value" style="font-size: 1.25rem; color: var(--low);">Deep Neural + Fixes</div>
+                  <div class="stat-sub">Auto-Generates Fix Code</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-title">Safety & Privacy <i class="fa-solid fa-shield-halved"></i></div>
+                  <div class="stat-value" style="font-size: 1.25rem; color: var(--info);">Enterprise Guarded</div>
+                  <div class="stat-sub">Isolated User Tokens</div>
+                </div>
+              </div>
+              <p style="font-size: 0.88rem; line-height: 1.6; color: var(--text-muted);">
+                The AI Intelligence layer generates structured strategic roadmaps, prioritized action plans, code auto-fixes, and conversational SEO explanations. All AI insights are persisted per-audit in the SQLite repository and protected by strict ownership verification.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. SUB-TAB: System Activity -->
+        <div id="adminTab-activity" class="admin-section-pane">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-clock-rotate-left"></i> Real-Time Crawl & Platform Activity</h3>
+              <button class="btn btn-sm btn-secondary" onclick="loadAdminOverview()">
+                <i class="fa-solid fa-rotate"></i> Refresh
+              </button>
+            </div>
+            <div id="adminActivityContainer" style="padding: 1rem 1.5rem;">
+              <div style="display: flex; flex-direction: column; gap: 0.75rem;" id="adminActivityList">
+                <div style="color: var(--secondary); font-size: 0.85rem;">System engine initialized and monitoring real-time crawl threads.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── 2. VIEW: Audit Overview ────────────────────────────────────────── -->
+      <section id="view-audit-overview" class="view-section" style="display: none;">
+        <!-- Active Target Header & Action Toolbar -->
+        <div class="card mb-4" style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95)); border: 1px solid rgba(59, 130, 246, 0.2); padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; border-radius: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+              <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #94A3B8; letter-spacing: 0.05em; margin-bottom: 0.25rem;">Active Target Domain</div>
+              <div style="font-size: 1.3rem; font-weight: 800; color: #F8FAFC; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                <i class="fa-solid fa-globe" style="color: #38BDF8;"></i>
+                <span id="overviewDomainName">No audit selected</span>
+                <span id="overviewAuditStatusPill" class="pill badge-low" style="font-size: 0.72rem;">Completed</span>
+              </div>
+              <div style="font-size: 0.8rem; color: #94A3B8; margin-top: 0.25rem;" id="overviewAuditMetaRow">
+                <span id="overviewAuditUrl">—</span> &bull; <span id="overviewAuditDate">Recently</span>
+              </div>
+            </div>
+            <!-- Direct CRUD Action Buttons for Active Audit -->
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+              <button type="button" class="btn btn-sm btn-secondary" onclick="openEditAuditModal()" title="Edit Audit Details">
+                <i class="fa-solid fa-pen-to-square"></i> <span>Edit Details</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="rerunCurrentAudit()" title="Re-scan this website">
+                <i class="fa-solid fa-rotate"></i> <span>Re-run Scan</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="generatePDF()" title="Download PDF Report">
+                <i class="fa-solid fa-file-pdf" style="color: #38BDF8;"></i> <span>PDF</span>
+              </button>
+              <button type="button" class="btn btn-sm" style="color: var(--critical); border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.05);" onclick="deleteCurrentAudit()" title="Delete this audit permanently">
+                <i class="fa-solid fa-trash"></i> <span>Delete Audit</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Score Bar & Top Metrics -->
+        <div class="grid-4">
+          <div class="stat-card" style="align-items: center; text-align: center;">
+            <div class="score-circle" id="overviewScoreRing" style="--score: 0;">
+              <div class="score-inner">
+                <div class="val" id="overviewScoreVal">0</div>
+                <div class="lbl">OVERALL SCORE</div>
+              </div>
+            </div>
+            <div class="stat-sub" id="overviewScoreStatus" style="margin-top: 0.75rem; font-weight: 600;">Calculating...
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-title">Pages Discovered <i class="fa-solid fa-file-lines"></i></div>
+            <div class="stat-value" id="overviewPagesCount">0</div>
+            <div class="stat-sub" id="overviewIndexablePages">0 Indexable</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-title">Critical Blockers <i class="fa-solid fa-triangle-exclamation"
+                style="color: var(--critical);"></i></div>
+            <div class="stat-value" id="overviewCriticalCount" style="color: var(--critical);">0</div>
+            <div class="stat-sub">Requires immediate fix</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-title">High Priority <i class="fa-solid fa-circle-exclamation"
+                style="color: var(--high);"></i></div>
+            <div class="stat-value" id="overviewHighCount" style="color: var(--high);">0</div>
+            <div class="stat-sub">Top ranking risks</div>
+          </div>
+        </div>
+
+        <!-- Visual Charts: Bar, Pie, and Line Graphs -->
+        <div class="grid-3" style="margin-top: 1.5rem;">
+          <!-- Chart 1: Bar Chart -->
+          <div class="card chart-card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-chart-column" style="color: var(--primary-dark);"></i> Category Scores</h3>
+              <span class="stat-sub">Scores / 100</span>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="categoryScoreChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Chart 2: Pie / Doughnut Chart -->
+          <div class="card chart-card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-chart-pie" style="color: var(--high);"></i> Issue Severity</h3>
+              <span class="stat-sub">Risk Ratio</span>
+            </div>
+            <div class="chart-wrapper-pie">
+              <canvas id="issueSeverityPieChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Chart 3: Line Graph -->
+          <div class="card chart-card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-chart-line" style="color: var(--low);"></i> Signal Performance</h3>
+              <span class="stat-sub">Vs Optimal (85)</span>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="signalTrendLineChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Technical Signals Overview List -->
+        <div class="card" style="margin-top: 1.25rem;">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-list-check"></i> Audit Technical Signals & Compliance</h3>
+            <button class="btn btn-sm btn-outline-primary" onclick="navigate('issues-engine')"><i
+                class="fa-solid fa-triangle-exclamation"></i> View All Issues</button>
+          </div>
+          <div id="technicalSignalsList" class="grid-2" style="gap: 1rem;">
+            <!-- Dynamic Category Health Bars -->
+          </div>
+        </div>
+
+        <!-- ─── Semrush & Seobility Style Deep Audit Inspection Widgets ─── -->
+        <div class="grid-2" style="margin-top: 1.5rem; gap: 1.25rem;">
+
+          <!-- Widget 1: Google SERP Snippet Simulator -->
+          <div class="card" style="margin: 0;">
+            <div class="card-header">
+              <h3><i class="fa-brands fa-google" style="color: #4285F4;"></i> Google SERP Snippet Simulator</h3>
+              <div class="mode-toggle-group" style="padding: 2px;">
+                <button type="button" class="mode-btn active" id="serpTabDesktop" onclick="switchSerpView('desktop')"
+                  style="padding: 0.25rem 0.65rem; font-size: 0.75rem;">
+                  <i class="fa-solid fa-desktop"></i> Desktop
+                </button>
+                <button type="button" class="mode-btn" id="serpTabMobile" onclick="switchSerpView('mobile')"
+                  style="padding: 0.25rem 0.65rem; font-size: 0.75rem;">
+                  <i class="fa-solid fa-mobile-screen"></i> Mobile
+                </button>
+              </div>
+            </div>
+
+            <div id="serpPreviewContainer" style="margin-top: 0.5rem;">
+              <div class="serp-box" id="serpBox">
+                <div class="serp-header">
+                  <div class="serp-favicon"><i class="fa-solid fa-globe"></i></div>
+                  <div>
+                    <div class="serp-site-name" id="serpSiteName">Example Brand</div>
+                    <div class="serp-url" id="serpUrlDisplay">https://example.com</div>
+                  </div>
+                </div>
+                <div class="serp-title" id="serpTitleDisplay">Website Title Tag — Search Result Preview</div>
+                <p class="serp-desc" id="serpDescDisplay">Meta description text snippet will appear here exactly as
+                  rendered on Google search result pages.</p>
+              </div>
+            </div>
+
+            <!-- Length Meters -->
+            <div style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.65rem;">
+              <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 600;">
+                  <span>Title Tag Length:</span>
+                  <span id="serpTitleLenGauge">0 / 60 chars</span>
+                </div>
+                <div class="char-gauge">
+                  <div id="serpTitleBar" class="char-gauge-fill" style="width: 0%; background: var(--low);"></div>
+                </div>
+              </div>
+              <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 600;">
+                  <span>Meta Description Length:</span>
+                  <span id="serpDescLenGauge">0 / 160 chars</span>
+                </div>
+                <div class="char-gauge">
+                  <div id="serpDescBar" class="char-gauge-fill" style="width: 0%; background: var(--low);"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Widget 2: Page Headings Architecture Outline -->
+          <div class="card" style="margin: 0;">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-heading" style="color: var(--primary-dark);"></i> Headings Architecture (H1–H3)
+              </h3>
+              <span class="pill badge-info" id="headingsCountBadge">0 Headings</span>
+            </div>
+            <p style="font-size: 0.82rem; color: var(--secondary); margin-bottom: 0.75rem;">
+              Hierarchy tree showing document structure and heading level nesting:
+            </p>
+            <div class="headings-tree" id="overviewHeadingsTree">
+              <div style="color: var(--secondary); font-size: 0.85rem; text-align: center; padding: 1.5rem;">No headings
+                analyzed yet.</div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="grid-2" style="margin-top: 1.25rem; gap: 1.25rem;">
+
+          <!-- Widget 3: Keyword Density & Content Insights -->
+          <div class="card" style="margin: 0;">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-key" style="color: var(--high);"></i> Content & Keyword Density</h3>
+              <span class="pill badge-low" id="keywordDensityBadge">Analyzed</span>
+            </div>
+            <div class="table-responsive" style="max-height: 280px;">
+              <table class="keyword-table">
+                <thead>
+                  <tr>
+                    <th>Keyword Term</th>
+                    <th>Count</th>
+                    <th>Density</th>
+                    <th>In Title / H1</th>
+                  </tr>
+                </thead>
+                <tbody id="overviewKeywordTbody">
+                  <tr>
+                    <td colspan="4" style="text-align: center; color: var(--secondary);">Loading keyword density...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Widget 4: Social & OpenGraph Preview -->
+          <div class="card" style="margin: 0;">
+            <div class="card-header">
+              <h3><i class="fa-brands fa-facebook" style="color: #1877F2;"></i> Social Card Preview (OpenGraph)</h3>
+              <span class="pill badge-info">Rich Snippet</span>
+            </div>
+            <div style="display: flex; justify-content: center; padding: 0.5rem 0;">
+              <div class="og-preview-card" style="width: 100%;">
+                <div class="og-image-placeholder" id="ogPreviewImage"><i class="fa-solid fa-image"></i></div>
+                <div class="og-meta-box">
+                  <div class="og-domain" id="ogPreviewDomain">EXAMPLE.COM</div>
+                  <div class="og-title" id="ogPreviewTitle">Page Title — Social Preview</div>
+                  <div class="og-desc" id="ogPreviewDesc">Open Graph description summary rendered on Facebook, LinkedIn,
+                    Twitter, and Slack.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- ─── Score Transparency Panel ────────────────────────────────────── -->
+        <div class="card" style="margin-top: 1.25rem;">
+          <div class="card-header">
+            <div>
+              <span class="pill badge-info" style="margin-bottom: 0.35rem;"><i class="fa-solid fa-calculator"></i> SCORE
+                CALCULATION</span>
+              <h3 style="font-size: 1.1rem; margin-top: 0.25rem;"><i class="fa-solid fa-table"
+                  style="color: var(--primary-dark);"></i> Score Transparency Breakdown</h3>
+            </div>
+            <span class="stat-sub">How your overall score is computed</span>
+          </div>
+          <p style="font-size: 0.82rem; color: var(--secondary); margin-bottom: 1rem;">
+            Every category score comes from real crawl data. Performance is measured from actual server response times —
+            never estimated or fabricated.
+          </p>
+          <div id="scoreTransparencyContainer">
+            <p style="color: var(--secondary); font-size: 0.85rem; text-align: center; padding: 1.5rem;">Run an audit to
+              see your score breakdown.</p>
+          </div>
+        </div>
+
+        <!-- ─── Mandatory Section: How To Improve Your SEO ──────────────────── -->
+        <div class="card" style="margin-top: 1.5rem;">
+          <div class="card-header">
+            <div>
+              <span class="pill badge-high" style="margin-bottom: 0.35rem;"><i
+                  class="fa-solid fa-wand-magic-sparkles"></i> ACTIONABLE REMEDIATION</span>
+              <h3 style="font-size: 1.35rem; margin-top: 0.25rem;"><i class="fa-solid fa-arrow-trend-up"
+                  style="color: var(--low);"></i> How To Improve Your SEO</h3>
+            </div>
+            <button class="btn btn-sm btn-primary" onclick="navigate('ai-intelligence')"><i
+                class="fa-solid fa-microchip"></i> Full AI Strategy</button>
+          </div>
+          <p style="color: var(--secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">
+            Prioritized recommendations grounded strictly in this crawl's verified diagnostic data. Follow these steps
+            to maximize organic visibility and search performance.
+          </p>
+
+          <div id="seoImprovementActionGrid" class="grid-2">
+            <!-- Dynamic Actionable Fix Categories (Immediate, High Impact, Content, Technical) -->
+          </div>
+
+          <!-- Strategic 4-Stage Action Plan -->
+          <div style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border);">
+            <h4 style="font-size: 1.05rem; font-weight: 700; margin-bottom: 1rem; color: var(--text-dark);">
+              <i class="fa-solid fa-calendar-days" style="color: var(--primary-dark);"></i> Strategic SEO Execution
+              Roadmap
+            </h4>
+            <div class="grid-4" id="overviewRoadmapGrid">
+              <div class="stat-card" style="border-top: 4px solid var(--critical);">
+                <span class="pill badge-critical" style="margin-bottom: 0.5rem;">PHASE 1: TODAY</span>
+                <strong style="font-size: 0.92rem; color: var(--text-dark);">Critical Crawl & Index Fixes</strong>
+                <p style="font-size: 0.82rem; color: var(--secondary); margin-top: 0.4rem; line-height: 1.5;"
+                  id="roadmapTodayText">
+                  Resolve all 4xx/5xx server errors, remove duplicate meta titles, and verify robots.txt indexation
+                  directives.
+                </p>
+              </div>
+              <div class="stat-card" style="border-top: 4px solid var(--high);">
+                <span class="pill badge-high" style="margin-bottom: 0.5rem;">PHASE 2: THIS WEEK</span>
+                <strong style="font-size: 0.92rem; color: var(--text-dark);">On-Page & CTR Optimization</strong>
+                <p style="font-size: 0.82rem; color: var(--secondary); margin-top: 0.4rem; line-height: 1.5;"
+                  id="roadmapWeekText">
+                  Rewrite under-length or missing title tags (50–60 chars), add engaging meta descriptions with CTAs,
+                  and ensure unique H1s.
+                </p>
+              </div>
+              <div class="stat-card" style="border-top: 4px solid var(--primary-dark);">
+                <span class="pill badge-info" style="margin-bottom: 0.5rem;">PHASE 3: THIS MONTH</span>
+                <strong style="font-size: 0.92rem; color: var(--text-dark);">Content & Internal Equity</strong>
+                <p style="font-size: 0.82rem; color: var(--secondary); margin-top: 0.4rem; line-height: 1.5;"
+                  id="roadmapMonthText">
+                  Expand thin pages (< 300 words), interconnect key landing pages using descriptive anchor text, and
+                    implement JSON-LD Schema. </p>
+              </div>
+              <div class="stat-card" style="border-top: 4px solid var(--low);">
+                <span class="pill badge-low" style="margin-bottom: 0.5rem;">PHASE 4: LONG-TERM</span>
+                <strong style="font-size: 0.92rem; color: var(--text-dark);">Topical Authority & Speed</strong>
+                <p style="font-size: 0.82rem; color: var(--secondary); margin-top: 0.4rem; line-height: 1.5;"
+                  id="roadmapLongText">
+                  Publish cluster content targeting search intent gaps, optimize Core Web Vitals (LCP/CLS), and earn
+                  authoritative backlinks.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── 3. VIEW: AI Intelligence Center ────────────────────────────────── -->
+      <section id="view-ai-intelligence" class="view-section" style="display: none;">
+        <!-- Pre-Deployment Gate Badge -->
+        <div id="deploymentGateBanner" class="ai-box" style="border-left: 4px solid var(--primary);">
+          <div
+            style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+            <div>
+              <span id="deploymentVerdictBadge" class="pill badge-high"
+                style="font-size: 0.85rem; padding: 0.4rem 0.8rem; margin-bottom: 0.5rem;">
+                <i class="fa-solid fa-shield-check"></i> PRE-DEPLOYMENT GATE
+              </span>
+              <h3 id="deploymentGateTitle" style="font-size: 1.25rem; font-weight: 700; margin: 0.4rem 0;">AI
+                Pre-Deployment Check</h3>
+              <p id="deploymentGateDesc" style="color: var(--secondary); font-size: 0.9rem; max-width: 800px;"></p>
+            </div>
+            <button class="btn btn-sm btn-outline-primary" onclick="navigate('issues-engine')">Review Blockers</button>
+          </div>
+        </div>
+
+        <!-- Executive Summary Box -->
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-brain" style="color: var(--primary);"></i> AI Executive SEO Summary</h3>
+            <span class="pill badge-low"><i class="fa-solid fa-shield"></i> Grounded Facts</span>
+          </div>
+          <div id="aiExecutiveSummaryContent" style="line-height: 1.7; color: var(--text);">
+            <p>Loading AI intelligence summary...</p>
+          </div>
+        </div>
+
+        <!-- Quick-Wins Cards -->
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-bolt" style="color: #EAB308;"></i> AI Quick-Win Opportunities</h3>
+            <span class="stat-sub">High Impact × Low Implementation Effort</span>
+          </div>
+          <div id="quickWinsGrid" class="grid-3">
+            <!-- Dynamic Quick Wins -->
+          </div>
+        </div>
+
+        <!-- AI Prioritized Action Matrix -->
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-fire" style="color: var(--critical);"></i> AI Multi-Factor Priority Matrix</h3>
+          </div>
+          <div id="aiPriorityMatrixList" style="display: flex; flex-direction: column; gap: 1rem;">
+            <!-- Dynamic Issues Explanations with Developer Instructions -->
+          </div>
+        </div>
+
+        <!-- 30 / 60 / 90 Day Strategic Action Plan -->
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-calendar-days"></i> 30 / 60 / 90 Day Strategic Growth Plan</h3>
+          </div>
+          <div id="aiRoadmapContainer" class="grid-3">
+            <!-- Dynamic Roadmap -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── 4. VIEW: Site Health ───────────────────────────────────────────── -->
+      <section id="view-site-health" class="view-section" style="display: none;">
+        <div class="tabs">
+          <button class="tab-btn active" onclick="switchHealthTab('technical', this)">Technical SEO</button>
+          <button class="tab-btn" onclick="switchHealthTab('onpage', this)">On-Page SEO</button>
+          <button class="tab-btn" onclick="switchHealthTab('content', this)">Content & Keywords</button>
+          <button class="tab-btn" onclick="switchHealthTab('indexability', this)">Indexability</button>
+          <button class="tab-btn" onclick="switchHealthTab('schema', this)">Schema Markup</button>
+          <button class="tab-btn" onclick="switchHealthTab('images', this)">Images</button>
+          <button class="tab-btn" onclick="switchHealthTab('robots-sitemap', this)">Robots & Sitemap</button>
+        </div>
+
+        <div id="healthTabContent" class="card">
+          <!-- Dynamic Content based on selected health category -->
+        </div>
+      </section>
+
+      <!-- ─── 5. VIEW: Page Explorer ─────────────────────────────────────────── -->
+      <section id="view-pages-explorer" class="view-section" style="display: none;">
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-globe"></i> Crawled URL Inventory</h3>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+              <input type="text" id="pageSearchInput" class="form-control" placeholder="Search URLs or titles..."
+                style="width: 220px; padding: 0.4rem 0.75rem;" oninput="filterPagesTable()">
+              <select id="pageStatusFilter" class="form-control" style="width: 140px; padding: 0.4rem;" onchange="filterPagesTable()">
+                <option value="">All Statuses</option>
+                <option value="200">200 OK</option>
+                <option value="3xx">3xx Redirect</option>
+                <option value="4xx">4xx Broken</option>
+                <option value="5xx">5xx Error</option>
+                <option value="non-indexable">Non-Indexable</option>
+              </select>
+              <select id="pageDepthFilter" class="form-control" style="width: 130px; padding: 0.4rem;" onchange="filterPagesTable()">
+                <option value="">All Depths</option>
+                <option value="0">Depth 0 (Home)</option>
+                <option value="1">Depth 1</option>
+                <option value="2">Depth 2</option>
+                <option value="3">Depth 3+</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>URL</th>
+                  <th>HTTP</th>
+                  <th>Page Title</th>
+                  <th>H1 Tag</th>
+                  <th>Words</th>
+                  <th>Issues</th>
+                  <th>Score</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="pagesTableTbody">
+                <!-- Dynamic Pages -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── 6. VIEW: Issues Engine ─────────────────────────────────────────── -->
+      <section id="view-issues-engine" class="view-section" style="display: none;">
+        <div class="card">
+          <div class="card-header" style="flex-wrap: wrap; gap: 1rem;">
+            <h3><i class="fa-solid fa-list-check"></i> Filterable Issues Engine</h3>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+              <select id="issueStatusFilter" class="form-control" style="width: 130px; padding: 0.4rem;"
+                onchange="loadIssues()">
+                <option value="">All Statuses</option>
+                <option value="open">Open Issues</option>
+                <option value="resolved">Resolved</option>
+                <option value="ignored">Ignored</option>
+              </select>
+              <select id="issueSeverityFilter" class="form-control" style="width: 140px; padding: 0.4rem;"
+                onchange="loadIssues()">
+                <option value="">All Severities</option>
+                <option value="critical">Critical</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+              <select id="issueCategoryFilter" class="form-control" style="width: 140px; padding: 0.4rem;"
+                onchange="loadIssues()">
+                <option value="">All Categories</option>
+                <option value="technical">Technical</option>
+                <option value="onpage">On-Page</option>
+                <option value="content">Content</option>
+                <option value="indexability">Indexability</option>
+                <option value="links">Links</option>
+                <option value="performance">Performance</option>
+                <option value="schema">Schema</option>
+                <option value="images">Images</option>
+                <option value="accessibility">Accessibility</option>
+                <option value="security">Security</option>
+                <option value="ai_search">AI Search & GEO</option>
+              </select>
+            </div>
+          </div>
+          <div id="issuesListContainer" style="display: flex; flex-direction: column; gap: 1rem;">
+            <!-- Dynamic Issues List -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── 7. VIEW: AI Chat Assistant ─────────────────────────────────────── -->
+      <section id="view-ai-chat" class="view-section" style="display: none;">
+        <div class="card" style="padding: 1rem;">
+          <div class="card-header" style="margin-bottom: 0.5rem;">
+            <h3><i class="fa-solid fa-comments" style="color: var(--primary);"></i> SEO Audit Chat Assistant</h3>
+            <span class="pill badge-low"><i class="fa-solid fa-database"></i> Scoped to Verified Audit Data</span>
+          </div>
+          <p style="font-size: 0.85rem; color: var(--secondary); margin-bottom: 1rem;">
+            Ask questions about crawl findings, issue explanations, developer tasks, or score penalties.
+          </p>
+
+          <div class="chat-window">
+            <div id="chatMessages" class="chat-messages">
+              <div class="chat-bubble assistant">
+                Hello! I am your AI SEO Consultant. I've analyzed your audit data and can explain score bottlenecks,
+                recommend metadata, or generate developer task checklists. What would you like to know?
+              </div>
+            </div>
+
+            <!-- Quick Suggestions -->
+            <div
+              style="padding: 0.5rem 1rem; display: flex; gap: 0.5rem; overflow-x: auto; background: var(--bg); border-top: 1px solid var(--border);">
+              <button class="btn btn-sm btn-secondary" onclick="sendChatPrompt('Why is my SEO score low?')">Why is my
+                score low?</button>
+              <button class="btn btn-sm btn-secondary"
+                onclick="sendChatPrompt('What are the 5 most important fixes?')">Top 5 fixes</button>
+              <button class="btn btn-sm btn-secondary"
+                onclick="sendChatPrompt('Show me pages missing meta descriptions')">Missing meta descriptions</button>
+              <button class="btn btn-sm btn-secondary"
+                onclick="sendChatPrompt('Create a developer sprint task list')">Create dev task list</button>
+            </div>
+
+            <form id="chatForm" class="chat-input-bar" onsubmit="handleChatSubmit(event); return false;" novalidate>
+              <input type="text" id="chatInput" class="form-control"
+                placeholder="Ask about this audit (e.g. 'How do I fix missing canonicals?')..." autocomplete="off">
+              <button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i></button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── 8. VIEW: Backlinks Dashboard ───────────────────────────────────── -->
+      <section id="view-backlinks" class="view-section" style="display: none;">
+        <div class="card">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-link"></i> Backlink Analysis & Authority Metrics</h3>
+            <span class="pill badge-info"><i class="fa-solid fa-plug"></i> Provider Integration Layer</span>
+          </div>
+
+          <div id="backlinksEmptyState" class="ai-box" style="text-align: center; padding: 3rem 2rem;">
+            <div style="font-size: 3rem; color: var(--primary); margin-bottom: 1rem;"><i
+                class="fa-solid fa-cloud-arrow-down"></i></div>
+            <h3 style="font-size: 1.3rem; margin-bottom: 0.5rem;">Backlink Data Requires External Provider</h3>
+            <p style="color: var(--secondary); max-width: 600px; margin: 0 auto 1.5rem auto; line-height: 1.6;">
+              In accordance with strict accuracy standards, the platform never fabricates Domain Rating or backlink
+              counts. Connect your verified Ahrefs, Semrush, Moz, or DataForSEO API key in Settings to inspect referring
+              domains and anchor risk distributions.
+            </p>
+            <button class="btn btn-primary" onclick="navigate('settings')"><i class="fa-solid fa-key"></i> Configure
+              Backlink Provider in Settings</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── 9. VIEW: Reports & Exports ─────────────────────────────────────── -->
+      <section id="view-reports" class="view-section" style="display: none;">
+        <!-- Active Target Header -->
+        <div class="card mb-4" style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95)); border: 1px solid rgba(59, 130, 246, 0.2); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; border-radius: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+              <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #94A3B8; letter-spacing: 0.05em; margin-bottom: 0.25rem;">Active Target Domain</div>
+              <div style="font-size: 1.2rem; font-weight: 700; color: #F8FAFC; display: flex; align-items: center; gap: 0.6rem;">
+                <i class="fa-solid fa-globe" style="color: #38BDF8;"></i> <span id="reportsDomainName">No audit selected</span>
+                <span id="reportsAuditBadge" class="pill badge-primary" style="font-size: 0.72rem; margin-left: 0.5rem; display: none;">Ready</span>
+              </div>
+            </div>
+            <div style="display: flex; gap: 2rem; align-items: center;">
+              <div style="text-align: right;">
+                <div style="font-size: 0.75rem; color: #94A3B8;">Health Score</div>
+                <div id="reportsOverallScore" style="font-size: 1.35rem; font-weight: 800; color: #38BDF8;">--</div>
+              </div>
+              <div style="text-align: right;">
+                <div style="font-size: 0.75rem; color: #94A3B8;">Pages Crawled</div>
+                <div id="reportsPagesCount" style="font-size: 1.35rem; font-weight: 800; color: #F8FAFC;">--</div>
+              </div>
+              <div style="text-align: right;">
+                <div style="font-size: 0.75rem; color: #94A3B8;">Issues Detected</div>
+                <div id="reportsIssuesCount" style="font-size: 1.35rem; font-weight: 800; color: #EF4444;">--</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <!-- PDF Report Card -->
+          <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; position: relative;">
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                <div style="font-size: 2.5rem; color: #38BDF8;"><i class="fa-solid fa-file-pdf"></i></div>
+                <span class="pill badge-primary" style="font-size: 0.7rem; font-weight: 700;"><i class="fa-solid fa-gem"></i> Enterprise Multi-Page</span>
+              </div>
+              <h3 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem;">Executive Client PDF Report</h3>
+              <p style="color: var(--secondary); font-size: 0.85rem; line-height: 1.5; margin-bottom: 1rem;">
+                Full-fidelity branded presentation document formatted for C-suite clients and dev leads.
+              </p>
+              <ul style="font-size: 0.8rem; color: #94A3B8; line-height: 1.6; margin-bottom: 1.25rem; padding-left: 1.2rem;">
+                <li>Cover page with client branding & KPI metrics</li>
+                <li>Visual category scores & horizontal bar graphs</li>
+                <li>Technical, on-page, content & security deep-dive</li>
+                <li>Complete categorized & prioritized issues checklist</li>
+                <li>Crawled pages directory & HTTP status table</li>
+                <li>AI strategic 30/60/90 day action roadmap</li>
+              </ul>
+            </div>
+
+            <div>
+              <button id="genPdfBtn" class="btn btn-primary" style="width: 100%;" onclick="generatePDF()">
+                <i class="fa-solid fa-file-pdf"></i> Generate & Download PDF
+              </button>
+              <div id="pdfDownloadStatus" style="margin-top: 0.75rem; display: none;"></div>
+            </div>
+          </div>
+
+          <!-- Excel Workbook Card -->
+          <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                <div style="font-size: 2.5rem; color: #22C55E;"><i class="fa-solid fa-file-excel"></i></div>
+                <span class="pill badge-low" style="font-size: 0.7rem; font-weight: 700;"><i class="fa-solid fa-table"></i> Multi-Tab</span>
+              </div>
+              <h3 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem;">Complete Audit Workbook</h3>
+              <p style="color: var(--secondary); font-size: 0.85rem; line-height: 1.5; margin-bottom: 1rem;">
+                Multi-tab spreadsheet with all crawled pages, detected issues, internal links, image SEO table, and status codes.
+              </p>
+              <ul style="font-size: 0.8rem; color: #94A3B8; line-height: 1.6; margin-bottom: 1.25rem; padding-left: 1.2rem;">
+                <li>Full inventory of discovered and analyzed URLs</li>
+                <li>Granular issue registry with severity & category</li>
+                <li>Link graph analysis and anchor text mapping</li>
+                <li>Image SEO table with missing alt text inspection</li>
+              </ul>
+            </div>
+
+            <div>
+              <button id="genExcelBtn" class="btn btn-primary" style="width: 100%; background: #22C55E;" onclick="generateExcel()">
+                <i class="fa-solid fa-download"></i> Export Excel (.xlsx)
+              </button>
+              <div id="excelDownloadStatus" style="margin-top: 0.75rem; display: none;"></div>
+            </div>
+          </div>
+
+          <!-- Developer Tasks Export -->
+          <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                <div style="font-size: 2.5rem; color: #3B82F6;"><i class="fa-solid fa-list-check"></i></div>
+                <span class="pill badge-info" style="font-size: 0.7rem; font-weight: 700;"><i class="fa-solid fa-code"></i> DevOps</span>
+              </div>
+              <h3 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem;">Developer Tasks (CSV/JSON)</h3>
+              <p style="color: var(--secondary); font-size: 0.85rem; line-height: 1.5; margin-bottom: 1rem;">
+                Export prioritized technical action items formatted for immediate import into Jira, Trello, or GitHub Projects.
+              </p>
+              <ul style="font-size: 0.8rem; color: #94A3B8; line-height: 1.6; margin-bottom: 1.25rem; padding-left: 1.2rem;">
+                <li>Task IDs, priorities and affected target URLs</li>
+                <li>Developer-oriented reproduction & fix instructions</li>
+                <li>Compatible with agile backlog sprint imports</li>
+              </ul>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem;">
+              <button class="btn btn-secondary" style="flex: 1;" onclick="exportTasks('csv')"><i class="fa-solid fa-file-csv"></i> CSV</button>
+              <button class="btn btn-secondary" style="flex: 1;" onclick="exportTasks('json')"><i class="fa-solid fa-code"></i> JSON</button>
+            </div>
+          </div>
+
+          <!-- Canonical Normalized JSON Export -->
+          <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                <div style="font-size: 2.5rem; color: #0EA5E9;"><i class="fa-solid fa-file-code"></i></div>
+                <span class="pill badge-primary" style="font-size: 0.7rem; font-weight: 700;"><i class="fa-solid fa-database"></i> Normalized</span>
+              </div>
+              <h3 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem;">Full Normalized Audit (JSON)</h3>
+              <p style="color: var(--secondary); font-size: 0.85rem; line-height: 1.5; margin-bottom: 1rem;">
+                Single Source of Truth canonical audit payload across all 11 categories for API integrations and headless workflows.
+              </p>
+              <ul style="font-size: 0.8rem; color: #94A3B8; line-height: 1.6; margin-bottom: 1.25rem; padding-left: 1.2rem;">
+                <li>Complete 11-factor scores & formula transparency</li>
+                <li>Raw vs rendered DOM comparison outputs</li>
+                <li>Full schema entity graph & validation statuses</li>
+                <li>All discovered URLs, links, and HTTP status codes</li>
+              </ul>
+            </div>
+
+            <div>
+              <button class="btn btn-primary" style="width: 100%; background: #0284C7;" onclick="exportNormalizedJson()">
+                <i class="fa-solid fa-download"></i> Export Normalized JSON
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── VIEW: Competitor Audit ─────────────────────────────────────────── -->
+      <section id="view-competitor" class="view-section" style="display: none;">
+        <div class="card mb-4">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-scale-balanced" style="color: var(--primary);"></i> Competitor SEO Benchmarking & Gap Analysis</h3>
+          </div>
+          <div style="padding: 1rem 0;">
+            <p style="color: var(--secondary); font-size: 0.88rem; margin-bottom: 1.25rem;">
+              Compare your active audit target head-to-head against any competitor domain. Real crawl metrics across all 11 normalized categories.
+            </p>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
+              <div style="flex: 1; min-width: 260px;">
+                <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-dark); margin-bottom: 0.35rem; display: block;">Active Target Audit</label>
+                <input type="text" id="compTargetDisplay" class="form-control" readonly style="background: var(--bg); color: var(--text-dark);">
+              </div>
+              <div style="flex: 1; min-width: 260px;">
+                <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-dark); margin-bottom: 0.35rem; display: block;">Select Existing Competitor Audit</label>
+                <select id="compAuditSelect" class="form-control" onchange="handleCompetitorSelect(this.value)">
+                  <option value="">Select audited competitor...</option>
+                </select>
+              </div>
+              <div style="flex: 1; min-width: 260px;">
+                <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-dark); margin-bottom: 0.35rem; display: block;">Or Crawl New Competitor URL</label>
+                <div style="display: flex; gap: 0.5rem;">
+                  <input type="text" id="compNewUrlInput" class="form-control" placeholder="https://competitor.com">
+                  <button type="button" id="compCrawlBtn" class="btn btn-primary" onclick="crawlAndCompareCompetitor()">
+                    <i class="fa-solid fa-play"></i> Compare
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="competitorResultsArea" style="display: none;">
+          <!-- Competitor Summary KPI Cards -->
+          <div class="grid-4" id="competitorKpiGrid" style="margin-bottom: 1.5rem;">
+            <!-- Dynamic comparison cards -->
+          </div>
+
+          <!-- 11-Category Matrix -->
+          <div class="card mb-4">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-table-columns"></i> 11-Category Comparative Matrix</h3>
+              <span id="competitorWinnerBadge" class="pill badge-low">Winner: Target</span>
+            </div>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th style="text-align: center;">Weight</th>
+                    <th style="text-align: center;" id="compMatrixTargetHeader">Your Site</th>
+                    <th style="text-align: center;" id="compMatrixCompetitorHeader">Competitor</th>
+                    <th style="text-align: center;">Delta</th>
+                    <th style="text-align: center;">Leader</th>
+                  </tr>
+                </thead>
+                <tbody id="competitorMatrixTbody">
+                  <!-- Dynamic rows -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Strategic Gap Recommendations -->
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-bullseye" style="color: var(--high);"></i> Strategic Gap Remediation Plan</h3>
+            </div>
+            <div id="competitorRecommendationsContainer" style="display: flex; flex-direction: column; gap: 0.85rem; padding: 0.5rem 0;">
+              <!-- Dynamic recommendations -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── VIEW: History & Deltas ─────────────────────────────────────────── -->
+      <section id="view-history" class="view-section" style="display: none;">
+        <div class="card mb-4">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-code-compare" style="color: var(--primary);"></i> Historical Snapshot Comparison & Regression Tracker</h3>
+          </div>
+          <div style="padding: 1rem 0;">
+            <p style="color: var(--secondary); font-size: 0.88rem; margin-bottom: 1.25rem;">
+              Select two audit snapshots to detect SEO regressions, verify issue fixes, and track category score deltas over time.
+            </p>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
+              <div style="flex: 1; min-width: 260px;">
+                <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-dark); margin-bottom: 0.35rem; display: block;">Baseline Audit (Older)</label>
+                <select id="historyBaselineSelect" class="form-control">
+                  <option value="">Select baseline audit...</option>
+                </select>
+              </div>
+              <div style="flex: 1; min-width: 260px;">
+                <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-dark); margin-bottom: 0.35rem; display: block;">Comparison Audit (Newer)</label>
+                <select id="historyCurrentSelect" class="form-control">
+                  <option value="">Select comparison audit...</option>
+                </select>
+              </div>
+              <div>
+                <button type="button" class="btn btn-primary" onclick="runHistoryComparisonFromUi()">
+                  <i class="fa-solid fa-chart-line"></i> Compare Snapshots
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="historyResultsArea" style="display: none;">
+          <!-- Trajectory Header -->
+          <div class="card mb-4" id="historyTrajectoryCard" style="padding: 1rem 1.25rem;">
+            <!-- Dynamic trajectory -->
+          </div>
+
+          <!-- Category Progression Table -->
+          <div class="card mb-4">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-arrow-trend-up"></i> Category Score Progression</h3>
+            </div>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th style="text-align: center;">Baseline Score</th>
+                    <th style="text-align: center;">Current Score</th>
+                    <th style="text-align: center;">Change (Delta)</th>
+                    <th style="text-align: center;">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="historyCategoriesTbody">
+                  <!-- Dynamic rows -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Issue Lifecycle (Resolved vs New vs Regressions) -->
+          <div class="grid-3" style="margin-bottom: 1.5rem;">
+            <div class="card" style="border-top: 4px solid var(--low);">
+              <div class="card-header">
+                <h3><i class="fa-solid fa-circle-check" style="color: var(--low);"></i> Resolved Issues</h3>
+                <span id="historyResolvedCountBadge" class="pill badge-low">0</span>
+              </div>
+              <div id="historyResolvedList" style="max-height: 250px; overflow-y: auto; font-size: 0.82rem; display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.5rem;">
+              </div>
+            </div>
+            <div class="card" style="border-top: 4px solid var(--critical);">
+              <div class="card-header">
+                <h3><i class="fa-solid fa-triangle-exclamation" style="color: var(--critical);"></i> New Issues</h3>
+                <span id="historyNewCountBadge" class="pill badge-critical">0</span>
+              </div>
+              <div id="historyNewList" style="max-height: 250px; overflow-y: auto; font-size: 0.82rem; display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.5rem;">
+              </div>
+            </div>
+            <div class="card" style="border-top: 4px solid var(--high);">
+              <div class="card-header">
+                <h3><i class="fa-solid fa-arrow-trend-down" style="color: var(--high);"></i> Regressions</h3>
+                <span id="historyRegressionCountBadge" class="pill badge-high">0</span>
+              </div>
+              <div id="historyRegressionList" style="max-height: 250px; overflow-y: auto; font-size: 0.82rem; display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.5rem;">
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── 10. VIEW: Settings ─────────────────────────────────────────────── -->
+      <section id="view-settings" class="view-section" style="display: none;">
+        <div class="grid-2">
+          <!-- AI Provider Settings -->
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-brain" style="color: var(--primary);"></i> AI Intelligence Provider</h3>
+            </div>
+            <form id="aiSettingsForm" onsubmit="handleSaveAISettings(event); return false;" novalidate>
+              <div class="form-group">
+                <label>Provider</label>
+                <select id="settingAiProvider" class="form-control" onchange="handleAiProviderChange(this.value)">
+                  <option value="openai">OpenAI</option>
+                  <option value="groq">Groq</option>
+                  <option value="anthropic">Anthropic</option>
+                  <option value="gemini">Google Gemini</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>API Key</label>
+                <input type="password" id="settingAiApiKey" class="form-control" placeholder="••••••••••••••••" autocomplete="new-password">
+                <small style="color: var(--secondary); font-size: 0.76rem; display: block; margin-top: 0.25rem;">
+                  API key is stored securely in backend or read from environment variable (<code style="font-size: 0.74rem;">GROQ_API_KEY</code> / <code style="font-size: 0.74rem;">OPENAI_API_KEY</code>).
+                </small>
+              </div>
+
+              <div class="form-group">
+                <label>Model Name</label>
+                <input type="text" id="settingAiModel" class="form-control" placeholder="openai/gpt-oss-120b">
+              </div>
+
+              <div class="form-group">
+                <label>Base URL</label>
+                <input type="text" id="settingAiBaseUrl" class="form-control" value="https://api.groq.com/openai/v1" readonly style="background: var(--surface-alt); color: var(--text-dark); cursor: default;">
+              </div>
+
+              <div style="display: flex; gap: 0.75rem; margin-top: 1.5rem; flex-wrap: wrap;">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Credentials</button>
+                <button type="button" class="btn btn-secondary" onclick="testAiConnection()"><i class="fa-solid fa-vial"></i> Test Connection</button>
+              </div>
+              <div id="aiTestResult" style="margin-top: 1rem; font-size: 0.85rem;"></div>
+            </form>
+          </div>
+
+          <!-- Crawl & Scoring Settings -->
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-sliders"></i> Crawl & Scoring Weights</h3>
+            </div>
+            <form id="crawlSettingsForm" onsubmit="handleSaveCrawlSettings(event); return false;" novalidate>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Max Crawl Pages (Default)</label>
+                  <input type="number" id="settingMaxPages" class="form-control" value="50">
+                </div>
+                <div class="form-group">
+                  <label>Crawl Delay (ms)</label>
+                  <input type="number" id="settingCrawlDelay" class="form-control" value="1000">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Technical SEO Weight (%)</label>
+                <input type="number" id="settingWeightTechnical" class="form-control" value="20">
+              </div>
+
+              <div class="form-group">
+                <label>On-Page SEO Weight (%)</label>
+                <input type="number" id="settingWeightOnpage" class="form-control" value="20">
+              </div>
+
+              <button type="submit" class="btn btn-primary" style="margin-top: 1rem;">Save Platform Settings</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ─── Modal: New Audit ─────────────────────────────────────────────────── -->
+  <div id="newAuditModal" class="modal-backdrop">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeNewAuditModal()"><i class="fa-solid fa-xmark"></i></button>
+      <h2 style="font-size: 1.4rem; font-weight: 700; margin-bottom: 0.5rem;">Launch New SEO Audit</h2>
+      <p style="color: var(--secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">Configure crawl parameters and
+        target keywords for deep semantic analysis.</p>
+
+      <form id="fullAuditForm" onsubmit="handleFullAudit(event); return false;" novalidate>
+        <div class="form-group">
+          <label>Audit Environment</label>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <label class="mode-select-card active" id="modalModeLiveCard" onclick="setModalAuditMode('live')"
+              style="cursor: pointer; padding: 0.75rem; border: 2px solid var(--primary); border-radius: var(--radius-sm); background: rgba(141,180,214,0.08); display: flex; align-items: center; gap: 0.5rem;">
+              <input type="radio" name="modal_audit_mode" value="live" checked style="accent-color: var(--primary);">
+              <div>
+                <strong style="display: block; font-size: 0.88rem; color: var(--text-dark);"><i
+                    class="fa-solid fa-globe"></i> Live Website</strong>
+                <small style="color: var(--secondary); font-size: 0.75rem;">Public domain, SSL, robots.txt,
+                  sitemaps</small>
+              </div>
+            </label>
+            <label class="mode-select-card" id="modalModeLocalCard" onclick="setModalAuditMode('local')"
+              style="cursor: pointer; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); display: flex; align-items: center; gap: 0.5rem;">
+              <input type="radio" name="modal_audit_mode" value="local" style="accent-color: var(--primary);">
+              <div>
+                <strong style="display: block; font-size: 0.88rem; color: var(--text-dark);"><i
+                    class="fa-solid fa-laptop-code"></i> Localhost / Dev</strong>
+                <small style="color: var(--secondary); font-size: 0.75rem;">Local dev port (3000, 5173, 8080), staging,
+                  mock</small>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Website URL *</label>
+          <input type="text" id="modalUrl" class="form-control" placeholder="example.com or https://example.com"
+            required>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Business / Brand Name (Optional)</label>
+            <input type="text" id="modalBrand" class="form-control" placeholder="e.g. Solar Tech Solutions">
+          </div>
+          <div class="form-group">
+            <label>Target City / Location</label>
+            <input type="text" id="modalLocation" class="form-control" placeholder="e.g. Gujarat, India">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Target Keywords (comma-separated)</label>
+          <input type="text" id="modalKeywords" class="form-control"
+            placeholder="solar panel installation, rooftop solar, solar solutions">
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Max Crawl Limit</label>
+            <select id="modalMaxPages" class="form-control">
+              <option value="25">25 Pages (Quick Scan)</option>
+              <option value="50" selected>50 Pages (Standard)</option>
+              <option value="100">100 Pages (Deep)</option>
+              <option value="250">250 Pages (Full Site)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Crawl Depth</label>
+            <select id="modalMaxDepth" class="form-control">
+              <option value="2">2 Levels Deep</option>
+              <option value="3" selected>3 Levels Deep</option>
+              <option value="5">5 Levels Deep</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+          <button type="button" class="btn btn-secondary" onclick="closeNewAuditModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary"><i class="fa-solid fa-rocket"></i> Launch Crawler & AI</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ─── Modal: Edit Audit Details ─────────────────────────────────────────── -->
+  <div id="editAuditModal" class="modal-backdrop">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeEditAuditModal()"><i class="fa-solid fa-xmark"></i></button>
+      <h2 style="font-size: 1.4rem; font-weight: 700; margin-bottom: 0.5rem;"><i class="fa-solid fa-pen-to-square" style="color:var(--primary);"></i> Edit Audit Details</h2>
+      <p style="color: var(--secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">Update business metadata, target keywords, and location targeting.</p>
+
+      <form id="editAuditForm" onsubmit="handleEditAuditSubmit(event); return false;" novalidate>
+        <div class="form-group">
+          <label>Target Domain / URL</label>
+          <input type="text" id="editAuditUrl" class="form-control" readonly style="background: var(--surface-alt); color: var(--text-dark); cursor: default;">
+        </div>
+
+        <div class="form-group">
+          <label>Business / Brand Name</label>
+          <input type="text" id="editAuditBrand" class="form-control" placeholder="e.g. Solar Tech Solutions">
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Target Country</label>
+            <input type="text" id="editAuditCountry" class="form-control" placeholder="e.g. United States, India">
+          </div>
+          <div class="form-group">
+            <label>Target City / State</label>
+            <input type="text" id="editAuditCity" class="form-control" placeholder="e.g. New York, Ahmedabad">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Target Keywords (comma-separated)</label>
+          <input type="text" id="editAuditKeywords" class="form-control" placeholder="solar panel installation, rooftop solar, solar solutions">
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+          <button type="button" class="btn btn-secondary" onclick="closeEditAuditModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ─── Modal: Category Score & Signal Details ────────────────────────── -->
+  <div id="categoryDetailModal" class="modal-backdrop">
+    <div class="modal-content" style="max-width: 800px;">
+      <button class="modal-close" onclick="closeCategoryModal()"><i class="fa-solid fa-xmark"></i></button>
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem;">
+        <div>
+          <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+            <span id="catModalBadge" class="pill badge-primary">CATEGORY DRILLDOWN</span>
+            <span id="catModalStatusBadge" class="pill badge-low">HEALTHY</span>
+          </div>
+          <h2 id="catModalTitle" style="font-size: 1.3rem; font-weight: 800; margin: 0;">Technical & Crawlability</h2>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 0.75rem; color: var(--secondary); font-weight: 600; text-transform: uppercase;">Category Score</div>
+          <div id="catModalScore" style="font-size: 1.75rem; font-weight: 800; color: var(--primary-dark);">85/100</div>
+        </div>
+      </div>
+
+      <!-- Severity Summary Cards in Modal -->
+      <div class="grid-4" style="gap: 0.75rem; margin-bottom: 1.25rem;">
+        <div style="padding: 0.75rem; border-radius: 8px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2); text-align: center;">
+          <div style="font-size: 0.75rem; color: var(--critical); font-weight: 700;">CRITICAL</div>
+          <div id="catModalCritCount" style="font-size: 1.35rem; font-weight: 800; color: var(--critical);">0</div>
+        </div>
+        <div style="padding: 0.75rem; border-radius: 8px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.2); text-align: center;">
+          <div style="font-size: 0.75rem; color: var(--high); font-weight: 700;">HIGH</div>
+          <div id="catModalHighCount" style="font-size: 1.35rem; font-weight: 800; color: var(--high);">0</div>
+        </div>
+        <div style="padding: 0.75rem; border-radius: 8px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.2); text-align: center;">
+          <div style="font-size: 0.75rem; color: var(--primary-dark); font-weight: 700;">MEDIUM</div>
+          <div id="catModalMedCount" style="font-size: 1.35rem; font-weight: 800; color: var(--primary-dark);">0</div>
+        </div>
+        <div style="padding: 0.75rem; border-radius: 8px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.2); text-align: center;">
+          <div style="font-size: 0.75rem; color: var(--low); font-weight: 700;">LOW / INFO</div>
+          <div id="catModalLowCount" style="font-size: 1.35rem; font-weight: 800; color: var(--low);">0</div>
+        </div>
+      </div>
+
+      <!-- Issues List Container -->
+      <div style="max-height: 380px; overflow-y: auto; padding-right: 0.25rem;">
+        <h4 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem;"><i class="fa-solid fa-list-check"></i> Findings & Action Recommendations</h4>
+        <div id="catModalIssuesList" style="display: flex; flex-direction: column; gap: 0.75rem;">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+        <button type="button" class="btn btn-secondary" onclick="closeCategoryModal()">Close</button>
+        <button type="button" id="catModalFilterBtn" class="btn btn-primary" onclick="filterIssuesByCategoryFromModal()">
+          <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Full Issues in Engine
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Modal / Inspector: Page Details & AI Generators ────────────────── -->
+  <div id="pageInspectorModal" class="modal-backdrop">
+    <div class="modal-content" style="max-width: 900px;">
+      <button class="modal-close" onclick="closePageInspector()"><i class="fa-solid fa-xmark"></i></button>
+      <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+        <span id="inspPageTypeBadge" class="pill badge-info">PAGE</span>
+        <span id="inspHttpStatusBadge" class="pill badge-low">200 OK</span>
+      </div>
+      <h2 id="inspPageUrl" style="font-size: 1.15rem; font-weight: 700; word-break: break-all; margin-bottom: 1rem;">
+      </h2>
+
+      <!-- Inspector Tabs -->
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchInspectorTab('metadata', this)">Metadata & Headings</button>
+        <button class="tab-btn" onclick="switchInspectorTab('ai-generator', this)">AI Content & Meta Generator</button>
+        <button class="tab-btn" onclick="switchInspectorTab('images-links', this)">Images & Links</button>
+        <button class="tab-btn" onclick="switchInspectorTab('schema', this)">Schema Markup</button>
+      </div>
+
+      <div id="inspectorTabContent">
+        <!-- Dynamic inspector tab content -->
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ─── Authentication Modal (Login & Register) ─── -->
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 0.65rem;">
+          <div style="width: 32px; height: 32px; background: rgba(56, 189, 248, 0.2); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #38BDF8;">
+            <i class="fa-solid fa-lock"></i>
+          </div>
+          <div>
+            <h3 id="authModalTitle" style="margin: 0; font-size: 1.05rem; color: #FFF; font-weight: 700;">Account Authentication</h3>
+            <span id="authModalSubtitle" style="font-size: 0.75rem; color: #94A3B8;">Sign in or register to access full reports</span>
+          </div>
+        </div>
+        <button type="button" onclick="closeAuthModal()" style="background: none; border: none; color: #94A3B8; font-size: 1.25rem; cursor: pointer; padding: 0.2rem;" aria-label="Close modal">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tabs -->
+        <div style="display: flex; border-bottom: 2px solid var(--border, #E2E8F0); margin-bottom: 1.25rem;">
+          <button type="button" id="authTabLogin" class="btn" style="flex: 1; border-radius: 0; border: none; border-bottom: 2px solid var(--primary, #0EA5E9); font-weight: 700; color: var(--primary, #0EA5E9); background: none; padding: 0.6rem;" onclick="switchAuthTab('login')">
+            Sign In
+          </button>
+          <button type="button" id="authTabRegister" class="btn" style="flex: 1; border-radius: 0; border: none; font-weight: 600; color: var(--secondary, #64748B); background: none; padding: 0.6rem;" onclick="switchAuthTab('register')">
+            Register Free
+          </button>
+        </div>
+
+        <div id="authNoticeBanner" style="display: none; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 0.6rem 0.75rem; margin-bottom: 1rem; font-size: 0.8rem; color: var(--text-dark, #0F172A);">
+          <i class="fa-solid fa-circle-info" style="color: #0EA5E9; margin-right: 0.35rem;"></i>
+          <span id="authNoticeText">Please sign in to view and download this PDF report.</span>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" onsubmit="handleLoginSubmit(event)" novalidate>
+          <div class="form-group" style="margin-bottom: 1rem;">
+            <label style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.35rem;">Username or Email Address</label>
+            <input type="text" id="loginUsernameOrEmail" class="form-control" autocomplete="username" placeholder="username or name@company.com" style="width: 100%;">
+          </div>
+          <div class="form-group" style="margin-bottom: 1.25rem;">
+            <label style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.35rem;">Password</label>
+            <input type="password" id="loginPassword" class="form-control" autocomplete="current-password" placeholder="••••••••" style="width: 100%;">
+          </div>
+          <div id="loginError" style="display: none; color: #DC2626; font-size: 0.8rem; margin-bottom: 0.75rem;"></div>
+          <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width: 100%; padding: 0.65rem; font-weight: 700;">
+            <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign In
+          </button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" onsubmit="handleRegisterSubmit(event)" novalidate style="display: none;">
+          <!-- Row: Username -->
+          <div class="form-group">
+            <label>Username <span style="color:#EF4444">*</span></label>
+            <input type="text" id="registerUsername" class="form-control" autocomplete="username" placeholder="your_username (letters, numbers, _ . -)" style="width: 100%;" minlength="3" maxlength="30" pattern="[a-zA-Z0-9_.\-]+">
+            <small style="color: var(--secondary); font-size: 0.73rem;">3–30 chars. Letters, numbers, _ . - only. Must be unique.</small>
+          </div>
+          <!-- Row: Phone -->
+          <div class="form-group">
+            <label>Mobile Phone Number <span style="color:#EF4444">*</span></label>
+            <input type="tel" id="registerPhone" class="form-control" autocomplete="tel" placeholder="+1 234 567 8900" style="width: 100%;">
+            <small style="color: var(--secondary); font-size: 0.73rem;">Must be unique per account.</small>
+          </div>
+          <!-- Row: Full Name -->
+          <div class="form-group">
+            <label>Full Name</label>
+            <input type="text" id="registerName" class="form-control" autocomplete="name" placeholder="Jane Doe" style="width: 100%;">
+          </div>
+          <!-- Row: Email -->
+          <div class="form-group">
+            <label>Email Address <span style="color:#EF4444">*</span></label>
+            <input type="email" id="registerEmail" class="form-control" autocomplete="email" placeholder="name@company.com" style="width: 100%;">
+          </div>
+          <!-- Row: Password -->
+          <div class="form-group">
+            <label>Password <span style="color:#EF4444">*</span></label>
+            <input type="password" id="registerPassword" class="form-control" autocomplete="new-password" minlength="8" placeholder="Min. 8 characters" style="width: 100%;">
+          </div>
+          <!-- Row: Confirm Password -->
+          <div class="form-group">
+            <label>Confirm Password <span style="color:#EF4444">*</span></label>
+            <input type="password" id="registerConfirmPassword" class="form-control" autocomplete="new-password" minlength="8" placeholder="Re-enter password" style="width: 100%;">
+          </div>
+          <div id="registerError" style="display: none; color: #DC2626; font-size: 0.8rem; margin-bottom: 0.75rem; padding: 0.5rem 0.75rem; background: rgba(220,38,38,0.06); border-radius: 6px; border-left: 3px solid #EF4444;"></div>
+          <button type="submit" id="registerSubmitBtn" class="btn btn-primary" style="width: 100%; padding: 0.65rem; font-weight: 700;">
+            <i class="fa-solid fa-user-plus"></i> Create Account
+          </button>
+          <p style="font-size: 0.72rem; color: var(--secondary); text-align: center; margin-top: 0.6rem; line-height: 1.4;">
+            <i class="fa-solid fa-shield-halved" style="color: #10B981;"></i>
+            Each account includes <strong>1 free SEO audit</strong>. Username, phone, and email must be unique.
+          </p>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/app.js?v=3.0"></script>
+</body>
+
+</html>
