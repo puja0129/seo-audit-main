@@ -70,6 +70,31 @@ router.post('/excel/:auditId', requireAuth, async (req, res) => {
   }
 });
 
+// POST /api/reports/generate - Unified report generation (pdf or excel)
+router.post('/generate', requireAuth, async (req, res) => {
+  try {
+    const { auditId, format } = req.body;
+    if (!auditId) return res.status(400).json({ error: 'auditId is required' });
+
+    const access = checkAuditAccess(auditId, req.user);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
+
+    let report;
+    if (format === 'excel' || format === 'xlsx') {
+      report = await generateExcelReport(auditId);
+    } else {
+      report = await generatePDFReport(auditId);
+    }
+
+    if (report && report.filename) {
+      report.url = `/api/reports/download/${report.filename}`;
+    }
+    res.json({ success: true, report, url: report?.url });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // GET /api/reports/download/:filename - Secure report download (Requires authentication & ownership)
 router.get('/download/:filename', requireAuth, (req, res) => {
   try {

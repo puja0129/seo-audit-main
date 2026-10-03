@@ -338,29 +338,44 @@ async function analyzePage(auditId, pageId, url, $, fetchResult, links, baseUrl)
     pageId
   );
 
-  // ── Store images ──────────────────────────────────────────────────────────
-  for (const img of images) {
-    try {
-      db.prepare(`INSERT INTO page_images (audit_id, page_id, src, alt, title, width, height, format, has_lazy, filename, issues)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-        auditId, pageId, img.src, img.alt, img.title,
-        img.width, img.height, img.format, img.has_lazy,
-        img.filename, img.issues
-      );
-    } catch {}
+  // ── Store images (batched in one transaction — no per-row disk flush) ─────
+  if (images.length > 0) {
+    const insertImage = db.prepare(
+      `INSERT INTO page_images (audit_id, page_id, src, alt, title, width, height, format, has_lazy, filename, issues)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+    const insertImagesBatch = db.transaction((imgs) => {
+      for (const img of imgs) {
+        try {
+          insertImage.run(auditId, pageId, img.src, img.alt, img.title,
+            img.width, img.height, img.format, img.has_lazy,
+            img.filename, img.issues);
+        } catch {}
+      }
+    });
+    try { insertImagesBatch(images); } catch {}
   }
 
-  // ── Store schema ──────────────────────────────────────────────────────────
-  for (const item of schemas) {
-    try {
-      db.prepare(`INSERT INTO page_schema (audit_id, page_id, schema_type, raw_json, is_valid)
-        VALUES (?, ?, ?, ?, ?)`).run(
-        auditId, pageId, item.type || 'Unknown',
-        JSON.stringify(item).substring(0, 5000),
-        item.status === 'Valid' ? 1 : 0
-      );
-    } catch {}
+  // ── Store schema (batched in one transaction — no per-row disk flush) ─────
+  if (schemas.length > 0) {
+    const insertSchema = db.prepare(
+      `INSERT INTO page_schema (audit_id, page_id, schema_type, raw_json, is_valid)
+       VALUES (?, ?, ?, ?, ?)`
+    );
+    const insertSchemasBatch = db.transaction((items) => {
+      for (const item of items) {
+        try {
+          insertSchema.run(
+            auditId, pageId, item.type || 'Unknown',
+            JSON.stringify(item).substring(0, 5000),
+            item.status === 'Valid' ? 1 : 0
+          );
+        } catch {}
+      }
+    });
+    try { insertSchemasBatch(schemas); } catch {}
   }
 }
+
 
 module.exports = { analyzePage };

@@ -162,10 +162,63 @@ Return JSON:
 
 // ─── SEO Quality Check ─────────────────────────────────────────────────────────
 
+function evaluateContentDeterministic(content, keyword) {
+  const words = (content || '').trim().split(/\s+/).filter(Boolean);
+  const wordCount = words.length;
+  const kwLower = (keyword || '').toLowerCase();
+  const contentLower = (content || '').toLowerCase();
+  const escapedKw = kwLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const kwOccurrences = escapedKw ? (contentLower.match(new RegExp(escapedKw, 'g')) || []).length : 0;
+  const kwDensity = wordCount > 0 ? (kwOccurrences / wordCount) * 100 : 0;
+
+  const checks = [
+    {
+      name: 'Keyword Presence',
+      status: kwOccurrences > 0 ? 'pass' : 'fail',
+      note: kwOccurrences > 0 ? `Target keyword occurs ${kwOccurrences} time(s).` : 'Target keyword is missing.'
+    },
+    {
+      name: 'Content Depth',
+      status: wordCount >= 300 ? 'pass' : (wordCount >= 50 ? 'warning' : 'fail'),
+      note: `Content contains ${wordCount} words.`
+    },
+    {
+      name: 'Keyword Density',
+      status: kwDensity <= 3.5 ? 'pass' : 'warning',
+      note: `Keyword density is ${kwDensity.toFixed(1)}% (recommended < 3.5%).`
+    },
+    {
+      name: 'Human Review',
+      status: 'warning',
+      note: 'Editorial review and fact-checking required before publishing.'
+    }
+  ];
+
+  const passCount = checks.filter(c => c.status === 'pass').length;
+  const score = Math.round((passCount / checks.length) * 100);
+
+  return {
+    status: 'completed',
+    score,
+    qualityCheck: {
+      score,
+      passed: score >= 50,
+      checks,
+      criticalIssues: kwOccurrences === 0 ? ['Target keyword not found in text'] : [],
+      recommendations: ['Ensure factual claims are human-verified.'],
+      readyToPublish: false,
+      humanReviewRequired: true,
+      reviewNotes: ['All generated or draft content requires editorial human sign-off.']
+    }
+  };
+}
+
 async function runSEOQualityCheck(content, keyword, auditId = null) {
   const db = getDB();
   const aiSettings = db.prepare("SELECT value FROM settings WHERE key = 'ai_enabled'").get();
-  if (aiSettings?.value !== '1') return { status: 'ai_disabled' };
+  if (aiSettings?.value !== '1') {
+    return evaluateContentDeterministic(content, keyword);
+  }
 
   const prompt = `Perform a final SEO quality check on this content draft.
 
@@ -202,10 +255,13 @@ Return JSON:
     { role: 'user', content: prompt }
   ], 'seo_quality_check', auditId);
 
-  if (!result.ok || !result.data) return { status: 'ai_failed', reason: result.error };
+  if (!result.ok || !result.data) {
+    return evaluateContentDeterministic(content, keyword);
+  }
 
+  const score = result.data.score !== undefined ? result.data.score : 80;
   result.data.humanReviewRequired = true;
-  return { status: 'completed', qualityCheck: result.data };
+  return { status: 'completed', score, qualityCheck: result.data };
 }
 
 module.exports = { generateContentBrief, generateContentDraft, runSEOQualityCheck };

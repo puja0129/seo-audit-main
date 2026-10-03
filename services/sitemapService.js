@@ -154,24 +154,32 @@ async function analyzeSitemap(auditId, baseUrl, timeout = 15000) {
   resultData.total_urls = deduped.length;
   resultData.valid_urls = deduped.length;
 
-  // Quick status checks (limit to 20 for performance)
-  for (const u of deduped.slice(0, 20)) {
-    try {
-      const check = await axios.head(u.loc, {
-        timeout: 5000,
-        validateStatus: () => true,
-        headers: { 'User-Agent': 'SEOAuditBot/1.0' }
-      });
-      if (check.status >= 300 && check.status < 400) {
-        u.status = 'redirect'; resultData.redirect_urls++;
-      } else if (check.status === 404) {
-        u.status = '404'; resultData.not_found_urls++; resultData.valid_urls--;
-        issues.push({ severity: 'high', text: `Sitemap URL returns 404: ${u.loc}` });
-      } else {
-        u.status = 'ok';
-      }
-    } catch { u.status = 'error'; }
+  // Quick status checks — run 5 concurrent HEAD requests instead of sequential
+  // (preserves timeout, error handling, redirect/404 tracking, and issue generation)
+  const SITEMAP_CHECK_CONCURRENCY = 5;
+  const urlsToCheck = deduped.slice(0, 20);
+
+  for (let i = 0; i < urlsToCheck.length; i += SITEMAP_CHECK_CONCURRENCY) {
+    const batch = urlsToCheck.slice(i, i + SITEMAP_CHECK_CONCURRENCY);
+    await Promise.all(batch.map(async (u) => {
+      try {
+        const check = await axios.head(u.loc, {
+          timeout: 5000,
+          validateStatus: () => true,
+          headers: { 'User-Agent': 'SEOAuditBot/1.0' }
+        });
+        if (check.status >= 300 && check.status < 400) {
+          u.status = 'redirect'; resultData.redirect_urls++;
+        } else if (check.status === 404) {
+          u.status = '404'; resultData.not_found_urls++; resultData.valid_urls--;
+          issues.push({ severity: 'high', text: `Sitemap URL returns 404: ${u.loc}` });
+        } else {
+          u.status = 'ok';
+        }
+      } catch { u.status = 'error'; }
+    }));
   }
+
 
   if (resultData.not_found_urls > 0) {
     issues.push({ severity: 'high', text: `${resultData.not_found_urls} URL(s) in sitemap return 404. Remove them from the sitemap.` });

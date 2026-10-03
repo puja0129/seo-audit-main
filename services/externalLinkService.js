@@ -152,10 +152,11 @@ async function runExternalLinkAnalysis(auditId) {
     return { status: 'completed', checked: 0, reason: 'No external links found' };
   }
 
-  // Deduplicate by URL
+  // Deduplicate by normalized URL (strip fragment: #section doesn't affect HTTP check)
   const urlToLinks = new Map();
   for (const link of externalLinks) {
-    const u = link.target_url;
+    let u = link.target_url;
+    try { u = new URL(link.target_url).href.replace(/#.*$/, ''); } catch {}
     if (!urlToLinks.has(u)) urlToLinks.set(u, []);
     urlToLinks.get(u).push(link);
   }
@@ -190,11 +191,12 @@ async function runExternalLinkAnalysis(auditId) {
       }
     }
 
-    // Polite delay between batches
+    // Polite delay between batches (reduced from 300ms — still respectful of target servers)
     if (i + CONCURRENT_CHECKS < uniqueUrls.length) {
-      await new Promise(resolve => setTimeout(resolve, 300));
+      await new Promise(resolve => setTimeout(resolve, 150));
     }
   }
+
 
   // Generate SEO issues
   generateExternalLinkIssues(db, auditId, checked, urlToLinks);

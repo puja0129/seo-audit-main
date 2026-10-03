@@ -3,7 +3,7 @@ try { require('dotenv').config(); } catch {}
 
 const express = require('express');
 const path = require('path');
-const { initDatabase } = require('./database/init');
+const { initDatabase, getDbEngineLabel } = require('./database/init');
 const { authMiddleware } = require('./services/authService');
 
 const app = express();
@@ -90,8 +90,13 @@ try {
   app.use('/api/auth/register', authLimiter);
 } catch {}
 
-// Static files (Static report folder /reports is REMOVED for security; served via protected /api/reports/download/:file)
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.html') || filePath.endsWith('.js') || filePath.endsWith('.css')) {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    }
+  }
+}));
 
 // API Routes
 app.use('/api/auth', require('./routes/auth'));
@@ -106,6 +111,15 @@ app.use('/api/content', require('./routes/content'));
 // Block direct public static report access
 app.all('/reports/*', (req, res) => {
   res.status(404).json({ error: 'Report directory is not publicly accessible. Use /api/reports/download/:filename with authentication.' });
+});
+
+// Public status / health endpoint — safe, no sensitive data
+app.get('/api/status', (req, res) => {
+  res.json({
+    status: 'ok',
+    db_engine: getDbEngineLabel(),
+    uptime_seconds: Math.floor(process.uptime())
+  });
 });
 
 // 404 for unhandled API endpoints
@@ -129,6 +143,7 @@ if (require.main === module) {
     console.log(`\n🚀 SEO Audit Platform running at http://localhost:${PORT}`);
     console.log(`📊 Dashboard: http://localhost:${PORT}`);
     console.log(`🔧 API: http://localhost:${PORT}/api/audits`);
+    console.log(`🗄️  Database engine: ${getDbEngineLabel()}`);
     console.log(`🔐 Admin: http://localhost:${PORT}/api/admin/users\n`);
   });
   server.keepAliveTimeout = 65000;

@@ -309,30 +309,19 @@ async function runAuthDeviceAuditTests() {
   // ─────────────────────────────────────────────────────────────
   console.log('\n--- 7. Admin Reset & Control Tests ---');
 
-  // Login as admin
+  // Login as admin (using seeded system administrator PUJA)
   let adminToken;
   try {
     const adminLoginRes = await axios.post(`${BASE_URL}/api/auth/login`, {
-      usernameOrEmail: 'admin_1789373359055',
-      password: 'AdminPassword123!'
+      usernameOrEmail: 'PUJA',
+      password: 'Puja@2901'
     }, { validateStatus: () => true });
 
     if (adminLoginRes.data && adminLoginRes.data.token) {
       adminToken = adminLoginRes.data.token;
-    } else {
-      // Fallback: create an admin user
-      const adminRegRes = await axios.post(`${BASE_URL}/api/auth/register`, {
-        username: 'admin_' + Date.now(),
-        phone: '999999' + Math.floor(1000 + Math.random() * 9000),
-        email: `admin_${Date.now()}@example.com`,
-        password: 'AdminPassword123!',
-        confirmPassword: 'AdminPassword123!',
-        fullName: 'Admin User'
-      }, { validateStatus: () => true });
-      adminToken = adminRegRes.data?.token;
     }
   } catch (e) {
-    console.warn('Admin login/register exception:', e.message);
+    console.warn('Admin login exception:', e.message);
   }
 
   // 7.1 Admin stats

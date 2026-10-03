@@ -103,7 +103,8 @@ async function main() {
     path.join(__dirname, '..', 'test_auth_and_regression.js'),
     path.join(__dirname, '..', 'test_admin_and_user_flows.js'),
     path.join(__dirname, '..', 'test_auth_audit_lock.js'),
-    path.join(__dirname, '..', 'test_qa_suite.js')
+    path.join(__dirname, '..', 'test_qa_suite.js'),
+    path.join(__dirname, '..', 'test_phase1_5_features.js')
   ];
 
   let failedSuites = 0;
@@ -115,6 +116,7 @@ async function main() {
       failedSuites++;
       console.error(`Error in suite: ${err.message}`);
     }
+    await new Promise(r => setTimeout(r, 800));
   }
 
   // Cleanup server process if we started it

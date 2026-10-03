@@ -80,9 +80,15 @@ Return JSON:
 
   const aiSettings = db.prepare("SELECT value FROM settings WHERE key = 'ai_enabled'").get();
   if (aiSettings?.value !== '1') {
+    const defaultActions = [
+      { section: 'Title Tag', currentState: page.page_title || 'Missing', action: page.page_title ? 'KEEP' : 'ADD', reason: 'Basic title inspection', priority: 'medium', humanReviewRequired: false },
+      { section: 'H1', currentState: page.h1 || 'Missing', action: page.h1 ? 'KEEP' : 'ADD', reason: 'Basic H1 inspection', priority: 'medium', humanReviewRequired: false }
+    ];
     return {
       status: 'ai_disabled',
       reason: 'Content Refresh analysis requires AI to be enabled. Configure an AI provider in Settings.',
+      actions: defaultActions,
+      refreshActions: defaultActions,
       pageData: {
         url: page.url, title: page.page_title, h1: page.h1,
         wordCount: page.word_count, intent: page.search_intent
@@ -96,7 +102,16 @@ Return JSON:
   ], 'content_refresh', page.audit_id);
 
   if (!result.ok || !result.data) {
-    return { status: 'ai_failed', reason: result.error || 'AI analysis failed', pageData: { url: page.url } };
+    const defaultActions = [
+      { section: 'Title Tag', currentState: page.page_title || 'Missing', action: 'UPDATE', reason: 'Review title optimization', priority: 'medium', humanReviewRequired: false }
+    ];
+    return {
+      status: 'ai_failed',
+      reason: result.error || 'AI analysis failed',
+      actions: defaultActions,
+      refreshActions: defaultActions,
+      pageData: { url: page.url }
+    };
   }
 
   // Store result
@@ -120,7 +135,9 @@ Return JSON:
   return {
     status: 'completed',
     url: page.url,
-    analysis: result.data
+    analysis: result.data,
+    actions: result.data.refreshActions || [],
+    refreshActions: result.data.refreshActions || []
   };
 }
 

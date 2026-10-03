@@ -4,6 +4,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    (function() {
+      try {
+        var theme = localStorage.getItem('seo_audit_theme');
+        if (theme === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <title>SEO Audit Platform & AI Intelligence Layer</title>
   <meta name="description"
     content="Professional SEO audit tool with AI-powered analysis. Crawl any website, detect technical SEO issues, and get actionable fixes with executive-level reporting.">
@@ -21,7 +31,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.8/purify.min.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <link rel="stylesheet" href="/css/app.css?v=3.0">
+  <link rel="stylesheet" href="/css/app.css?v=4.1">
 </head>
 
 <body>
@@ -64,6 +74,9 @@
       <div class="brand-icon-sm"><i class="fa-solid fa-brain"></i></div>
       <span class="mobile-brand-title">SEO Audit AI</span>
     </div>
+    <button type="button" id="mobileThemeToggleBtn" class="mobile-theme-btn" onclick="toggleTheme()" aria-label="Switch to dark mode" title="Toggle Light / Dark Mode">
+      <i class="fa-solid fa-moon"></i>
+    </button>
     <button class="btn btn-sm btn-primary mobile-quick-btn" onclick="openNewAuditModal()" aria-label="New Audit">
       <i class="fa-solid fa-plus"></i>
     </button>
@@ -71,6 +84,17 @@
 
   <!-- ─── Full-Screen Authentication View (Displayed for Unauthenticated Visitors) ─── -->
   <div id="authPageView" class="auth-page-view" style="display: none;">
+    <div style="position: absolute; top: 1.25rem; right: 1.5rem; z-index: 10;">
+      <button type="button" id="authThemeToggleBtn" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Switch to dark mode" title="Toggle Light / Dark Mode">
+        <span class="theme-toggle-track">
+          <span class="theme-toggle-indicator">
+            <i class="fa-solid fa-sun icon-sun"></i>
+            <i class="fa-solid fa-moon icon-moon"></i>
+          </span>
+        </span>
+        <span class="theme-toggle-text" id="authThemeToggleText">Light</span>
+      </button>
+    </div>
     <div class="auth-page-card">
       <div class="auth-brand">
         <div class="brand-icon-lg"><i class="fa-solid fa-brain"></i></div>
@@ -192,6 +216,17 @@
         </div>
       </form>
     </div>
+
+    <!-- Reusable Global Footer Component (Unauthenticated Layout) -->
+    <global-footer data-component="footer" class="auth-footer-container">
+      <footer class="app-global-footer" role="contentinfo" aria-label="Site Footer">
+        <div class="app-global-footer-container">
+          <p class="app-global-footer-text">
+            &copy; <span class="footer-year">2026</span> <span class="footer-brand-name">Vortex Aziel</span>. All rights reserved.
+          </p>
+        </div>
+      </footer>
+    </global-footer>
   </div>
 
   <div class="app-container" id="mainAppView" style="display: none;">
@@ -245,6 +280,17 @@
         <a class="nav-item" data-view="ai-chat" href="javascript:void(0)" role="button" onclick="navigate('ai-chat')">
           <i class="fa-solid fa-comments"></i>
           <span>AI Assistant</span>
+        </a>
+        <a class="nav-item" data-view="keywords-serp" href="javascript:void(0)" role="button"
+          onclick="navigate('keywords-serp')">
+          <i class="fa-solid fa-magnifying-glass-chart"></i>
+          <span>Keywords & SERP</span>
+        </a>
+        <a class="nav-item" data-view="content-studio" href="javascript:void(0)" role="button"
+          onclick="navigate('content-studio')">
+          <i class="fa-solid fa-pen-nib"></i>
+          <span>Content Studio</span>
+          <span class="badge badge-high" style="font-size: 0.65rem; padding: 0.15rem 0.4rem;">NEW</span>
         </a>
         <a class="nav-item" data-view="backlinks" href="javascript:void(0)" role="button"
           onclick="navigate('backlinks')">
@@ -303,8 +349,10 @@
       </div>
     </aside>
 
-    <!-- Main Content Area -->
-    <main class="main-content">
+    <!-- Main Application Layout (Full-Height Flex Layout) -->
+    <div class="main-layout-wrapper" id="mainLayoutWrapper">
+      <!-- Main Content Area -->
+      <main class="main-content" id="mainContentArea">
       <!-- Topbar Header -->
       <header class="topbar">
         <div class="topbar-title">
@@ -312,6 +360,15 @@
           <p id="viewSubtitle">Start a new website SEO crawl or view recent audits</p>
         </div>
         <div class="topbar-actions">
+          <button type="button" id="globalThemeToggleBtn" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Switch to dark mode" title="Toggle Light / Dark Mode">
+            <span class="theme-toggle-track">
+              <span class="theme-toggle-indicator">
+                <i class="fa-solid fa-sun icon-sun"></i>
+                <i class="fa-solid fa-moon icon-moon"></i>
+              </span>
+            </span>
+            <span class="theme-toggle-text" id="globalThemeToggleText">Light</span>
+          </button>
           <button class="btn btn-primary" onclick="openNewAuditModal()">
             <i class="fa-solid fa-plus"></i> <span>New SEO Audit</span>
           </button>
@@ -1323,6 +1380,8 @@
           <button class="tab-btn" onclick="switchHealthTab('schema', this)">Schema Markup</button>
           <button class="tab-btn" onclick="switchHealthTab('images', this)">Images</button>
           <button class="tab-btn" onclick="switchHealthTab('robots-sitemap', this)">Robots & Sitemap</button>
+          <button class="tab-btn" onclick="switchHealthTab('pagespeed', this)">Core Web Vitals</button>
+          <button class="tab-btn" onclick="switchHealthTab('externallinks', this)">External Links & Duplication</button>
         </div>
 
         <div id="healthTabContent" class="card">
@@ -1462,25 +1521,408 @@
         </div>
       </section>
 
-      <!-- ─── 8. VIEW: Backlinks Dashboard ───────────────────────────────────── -->
-      <section id="view-backlinks" class="view-section" style="display: none;">
+      <!-- ─── 8. VIEW: Keywords & SERP Analysis ────────────────────────────────── -->
+      <section id="view-keywords-serp" class="view-section" style="display: none;">
+        <div class="card mb-4" style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95)); border: 1px solid rgba(56, 189, 248, 0.25); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; border-radius: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+              <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #94A3B8; letter-spacing: 0.05em; margin-bottom: 0.25rem;">Keyword & SERP Intelligence</div>
+              <div style="font-size: 1.25rem; font-weight: 700; color: #F8FAFC; display: flex; align-items: center; gap: 0.6rem;">
+                <i class="fa-solid fa-magnifying-glass-chart" style="color: #38BDF8;"></i> <span id="kwTargetDomain">No audit selected</span>
+              </div>
+            </div>
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+              <button class="btn btn-primary" onclick="triggerKeywordResearch()">
+                <i class="fa-solid fa-magnifying-glass"></i> Run Keyword Research
+              </button>
+              <button class="btn btn-secondary" onclick="triggerKeywordMapping()">
+                <i class="fa-solid fa-map-location-dot"></i> Map to Pages
+              </button>
+              <button class="btn btn-secondary" onclick="triggerSERPAnalysis()">
+                <i class="fa-solid fa-chart-line"></i> Run SERP Analysis
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-4 mb-4" style="margin-bottom: 1.5rem;">
+          <div class="stat-card">
+            <div class="stat-title">Target Keywords</div>
+            <div class="stat-value" id="kwCountStat">0</div>
+            <div class="stat-sub">Tracked in this audit</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">Mapped Pages</div>
+            <div class="stat-value" id="kwMappedStat" style="color: var(--low);">0</div>
+            <div class="stat-sub">Keywords mapped to URLs</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">SERP Features</div>
+            <div class="stat-value" id="kwSerpStat" style="color: #38BDF8;">0</div>
+            <div class="stat-sub">Detected search features</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">Data Provider</div>
+            <div class="stat-value" id="kwProviderStat" style="font-size: 1.15rem; color: var(--secondary);">Heuristic</div>
+            <div class="stat-sub">No fabricated metrics</div>
+          </div>
+        </div>
+
+        <!-- Keyword Research Table Card -->
+        <div class="card mb-4" style="margin-bottom: 1.5rem;">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-key" style="color: var(--primary);"></i> Keyword Discovery & Mapping</h3>
+            <span class="pill badge-info" id="kwTableStatusBadge">Ready</span>
+          </div>
+          <div style="overflow-x: auto;">
+            <table class="table" id="keywordsTable">
+              <thead>
+                <tr>
+                  <th>Keyword</th>
+                  <th>Type</th>
+                  <th>Search Intent</th>
+                  <th>Est. Volume</th>
+                  <th>Difficulty (KD)</th>
+                  <th>CPC</th>
+                  <th>Target / Mapped URL</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="keywordsTableBody">
+                <tr>
+                  <td colspan="8" style="text-align: center; color: var(--secondary); padding: 2rem;">
+                    No keywords researched yet. Click <strong>"Run Keyword Research"</strong> above.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SERP Analysis Card -->
         <div class="card">
           <div class="card-header">
-            <h3><i class="fa-solid fa-link"></i> Backlink Analysis & Authority Metrics</h3>
-            <span class="pill badge-info"><i class="fa-solid fa-plug"></i> Provider Integration Layer</span>
+            <h3><i class="fa-solid fa-list-check" style="color: #38BDF8;"></i> SERP Feature Landscape & Intent Distribution</h3>
+            <span class="pill badge-low">Google SERP Signals</span>
+          </div>
+          <div id="serpResultsContainer" style="padding: 1rem 0;">
+            <div style="text-align: center; color: var(--secondary); padding: 2rem;">
+              Click <strong>"Run SERP Analysis"</strong> to inspect Featured Snippets, People Also Ask, and competitor presence for target queries.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── 9. VIEW: Content Studio & The SEO Chain ─────────────────────────── -->
+      <section id="view-content-studio" class="view-section" style="display: none;">
+        <div class="tabs" style="margin-bottom: 1.5rem;">
+          <button class="tab-btn active" onclick="switchStudioTab('chain', this)">
+            <i class="fa-solid fa-link-slash"></i> The SEO Chain (§19)
+          </button>
+          <button class="tab-btn" onclick="switchStudioTab('workflows', this)">
+            <i class="fa-solid fa-boxes-stacked"></i> Prompt Library (§29)
+          </button>
+          <button class="tab-btn" onclick="switchStudioTab('machine', this)">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Content Machine (§17)
+          </button>
+          <button class="tab-btn" onclick="switchStudioTab('refresh', this)">
+            <i class="fa-solid fa-arrows-rotate"></i> Content Refresh (§16)
+          </button>
+          <button class="tab-btn" onclick="switchStudioTab('intent', this)">
+            <i class="fa-solid fa-compass"></i> Search Intent (§8)
+          </button>
+        </div>
+
+        <!-- Studio Tab 1: The SEO Chain -->
+        <div id="studioTab-chain" class="studio-subtab">
+          <div class="card mb-4" style="margin-bottom: 1.5rem;">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-bolt" style="color: #F59E0B;"></i> Execute The 13-Step SEO Chain</h3>
+              <span class="pill badge-high">End-to-End Pipeline</span>
+            </div>
+            <p style="color: var(--secondary); font-size: 0.88rem; margin-bottom: 1.25rem;">
+              Sequential 13-step pipeline: Intent → SERP → Competitor → Content Gaps → Ideal Structure → Brief → Entities → Content Creation → Optimization → Internal Links → External Sources → AI/GEO → Quality Verification.
+            </p>
+            <div class="grid-3" style="gap: 1rem; align-items: flex-end;">
+              <div class="form-group" style="margin: 0;">
+                <label>Target Keyword *</label>
+                <input type="text" id="chainKeywordInput" class="form-control" placeholder="e.g. enterprise seo audit platform">
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label>Target Page URL (Optional)</label>
+                <input type="text" id="chainUrlInput" class="form-control" placeholder="https://example.com/blog/seo-guide">
+              </div>
+              <div>
+                <button class="btn btn-primary" onclick="triggerSEOChain()" style="width: 100%; justify-content: center;">
+                  <i class="fa-solid fa-play"></i> Run 13-Step Chain
+                </button>
+              </div>
+            </div>
+            <div style="margin-top: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
+              <input type="checkbox" id="chainIncludeDraft" style="accent-color: var(--primary);">
+              <label for="chainIncludeDraft" style="font-size: 0.82rem; color: var(--secondary); cursor: pointer; margin: 0;">
+                Include full content draft generation (Draft only — human review required)
+              </label>
+            </div>
           </div>
 
-          <div id="backlinksEmptyState" class="ai-box" style="text-align: center; padding: 3rem 2rem;">
-            <div style="font-size: 3rem; color: var(--primary); margin-bottom: 1rem;"><i
-                class="fa-solid fa-cloud-arrow-down"></i></div>
-            <h3 style="font-size: 1.3rem; margin-bottom: 0.5rem;">Backlink Data Requires External Provider</h3>
-            <p style="color: var(--secondary); max-width: 600px; margin: 0 auto 1.5rem auto; line-height: 1.6;">
-              In accordance with strict accuracy standards, the platform never fabricates Domain Rating or backlink
-              counts. Connect your verified Ahrefs, Semrush, Moz, or DataForSEO API key in Settings to inspect referring
-              domains and anchor risk distributions.
+          <div id="chainOutputContainer" style="display: none;">
+            <!-- Rendered 13 steps dynamically -->
+          </div>
+        </div>
+
+        <!-- Studio Tab 2: Prompt Library Workflows -->
+        <div id="studioTab-workflows" class="studio-subtab" style="display: none;">
+          <div class="card mb-4" style="margin-bottom: 1.5rem;">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-book-bookmark" style="color: var(--primary);"></i> SEO Workflow Selector (12 Workflows)</h3>
+              <span class="pill badge-info">Prompt Library Mode</span>
+            </div>
+            <p style="color: var(--secondary); font-size: 0.88rem; margin-bottom: 1rem;">
+              Execute verified, evidence-grounded SEO workflows directly against your crawled pages and issue database. Zero generic placeholders.
             </p>
-            <button class="btn btn-primary" onclick="navigate('settings')"><i class="fa-solid fa-key"></i> Configure
-              Backlink Provider in Settings</button>
+            <div id="workflowsGrid" class="grid-3" style="gap: 1rem;">
+              <!-- 12 Workflow cards rendered dynamically -->
+            </div>
+          </div>
+          <div id="workflowResultContainer" class="card" style="display: none;">
+            <div class="card-header">
+              <h3 id="workflowResultTitle"><i class="fa-solid fa-square-poll-vertical"></i> Workflow Execution Results</h3>
+              <button class="btn btn-sm btn-secondary" onclick="document.getElementById('workflowResultContainer').style.display='none'">Close</button>
+            </div>
+            <div id="workflowResultBody" style="line-height: 1.6; color: var(--text);"></div>
+          </div>
+        </div>
+
+        <!-- Studio Tab 3: Content Machine -->
+        <div id="studioTab-machine" class="studio-subtab" style="display: none;">
+          <div class="card mb-4" style="margin-bottom: 1.5rem;">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-feather-pointed" style="color: var(--primary);"></i> SEO Content Machine</h3>
+              <span class="pill badge-low">Human-in-the-Loop DRAFT</span>
+            </div>
+            <div class="grid-3" style="gap: 1rem;">
+              <div class="form-group" style="margin: 0;">
+                <label>Primary Keyword *</label>
+                <input type="text" id="cmKeyword" class="form-control" placeholder="e.g. b2b saas lead generation">
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label>Secondary Keywords (comma-separated)</label>
+                <input type="text" id="cmSecondary" class="form-control" placeholder="lead nurture, saas conversion">
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label>Search Intent</label>
+                <select id="cmIntent" class="form-control">
+                  <option value="informational">Informational</option>
+                  <option value="commercial">Commercial</option>
+                  <option value="transactional">Transactional</option>
+                  <option value="navigational">Navigational</option>
+                </select>
+              </div>
+            </div>
+            <div style="display: flex; gap: 0.75rem; margin-top: 1.25rem; flex-wrap: wrap;">
+              <button class="btn btn-primary" onclick="triggerContentBrief()">
+                <i class="fa-solid fa-file-lines"></i> Generate Content Brief
+              </button>
+              <button class="btn btn-secondary" onclick="triggerContentDraft()">
+                <i class="fa-solid fa-pen-nib"></i> Generate Content Draft
+              </button>
+              <button class="btn btn-secondary" onclick="triggerSEOQualityCheck()">
+                <i class="fa-solid fa-circle-check"></i> Run SEO Quality Check
+              </button>
+            </div>
+          </div>
+          <div id="contentMachineOutput" class="card" style="display: none;">
+            <div class="card-header">
+              <h3 id="cmOutputTitle"><i class="fa-solid fa-file-contract"></i> Content Machine Output</h3>
+              <span class="pill badge-low">DRAFT — Requires Human Review</span>
+            </div>
+            <div id="cmOutputBody" style="line-height: 1.7; padding: 1rem 0;"></div>
+          </div>
+        </div>
+
+        <!-- Studio Tab 4: Content Refresh -->
+        <div id="studioTab-refresh" class="studio-subtab" style="display: none;">
+          <div class="card mb-4" style="margin-bottom: 1.5rem;">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-recycle" style="color: #10B981;"></i> Content Refresh & Decay Prevention</h3>
+              <span class="pill badge-info">KEEP / UPDATE / EXPAND / REMOVE</span>
+            </div>
+            <p style="color: var(--secondary); font-size: 0.88rem; margin-bottom: 1rem;">
+              Analyze existing crawled pages to systematically identify outdated sections, missing entities, and search intent drift.
+            </p>
+            <div class="grid-2" style="gap: 1rem; align-items: flex-end;">
+              <div class="form-group" style="margin: 0;">
+                <label>Select Crawled Page to Refresh</label>
+                <select id="refreshPageSelect" class="form-control">
+                  <option value="">Select a page...</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label>Target Keyword (Optional)</label>
+                <input type="text" id="refreshKeywordInput" class="form-control" placeholder="Target keyword to optimize for">
+              </div>
+            </div>
+            <div style="margin-top: 1.25rem;">
+              <button class="btn btn-primary" onclick="triggerContentRefresh()">
+                <i class="fa-solid fa-arrows-rotate"></i> Analyze Content Refresh
+              </button>
+            </div>
+          </div>
+          <div id="refreshResultContainer" class="card" style="display: none;">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-list-check"></i> Action Plan for Content Refresh</h3>
+            </div>
+            <div id="refreshResultBody" style="padding: 1rem 0;"></div>
+          </div>
+        </div>
+
+        <!-- Studio Tab 5: Search Intent Explorer -->
+        <div id="studioTab-intent" class="studio-subtab" style="display: none;">
+          <div class="card mb-4" style="margin-bottom: 1.5rem;">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-compass" style="color: #38BDF8;"></i> Site-Wide Search Intent Classification</h3>
+              <button class="btn btn-primary btn-sm" onclick="triggerClassifyAllIntents()">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Classify All Pages
+              </button>
+            </div>
+            <div class="grid-4 mb-3" style="margin: 1rem 0;">
+              <div class="stat-card">
+                <div class="stat-title">Informational</div>
+                <div class="stat-value" id="intentStatInfo" style="color: #38BDF8;">0</div>
+                <div class="stat-sub">Guides, tutorials, blogs</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-title">Commercial</div>
+                <div class="stat-value" id="intentStatComm" style="color: #F59E0B;">0</div>
+                <div class="stat-sub">Services, comparisons</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-title">Transactional</div>
+                <div class="stat-value" id="intentStatTrans" style="color: #10B981;">0</div>
+                <div class="stat-sub">Products, store, checkout</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-title">Navigational</div>
+                <div class="stat-value" id="intentStatNav" style="color: var(--secondary);">0</div>
+                <div class="stat-sub">Home, contact, login</div>
+              </div>
+            </div>
+            <div style="overflow-x: auto;">
+              <table class="table" id="intentTable">
+                <thead>
+                  <tr>
+                    <th>URL</th>
+                    <th>Classified Intent</th>
+                    <th>Confidence</th>
+                    <th>Page Type</th>
+                    <th>Detected Signals</th>
+                  </tr>
+                </thead>
+                <tbody id="intentTableBody">
+                  <tr>
+                    <td colspan="5" style="text-align: center; color: var(--secondary); padding: 2rem;">
+                      Select an audit to inspect search intent classifications.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── 10. VIEW: Backlinks Dashboard ──────────────────────────────────── -->
+      <section id="view-backlinks" class="view-section" style="display: none;">
+        <div class="card mb-4" style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95)); border: 1px solid rgba(56, 189, 248, 0.25); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; border-radius: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+              <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #94A3B8; letter-spacing: 0.05em; margin-bottom: 0.25rem;">Backlink Profile & Authority</div>
+              <div style="font-size: 1.25rem; font-weight: 700; color: #F8FAFC; display: flex; align-items: center; gap: 0.6rem;">
+                <i class="fa-solid fa-link" style="color: #38BDF8;"></i> <span id="backlinksDomainTitle">No audit selected</span>
+              </div>
+            </div>
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+              <button class="btn btn-primary" onclick="triggerLiveBacklinkAnalysis()">
+                <i class="fa-solid fa-arrows-rotate"></i> Fetch Live Backlinks
+              </button>
+              <button class="btn btn-secondary" onclick="openBacklinkGapModal()">
+                <i class="fa-solid fa-code-compare"></i> Competitor Link Gap
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-4 mb-4" style="margin-bottom: 1.5rem;">
+          <div class="stat-card">
+            <div class="stat-title">Total Backlinks</div>
+            <div class="stat-value" id="blTotalStat">--</div>
+            <div class="stat-sub" id="blTotalSub">Provider data</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">Referring Domains</div>
+            <div class="stat-value" id="blRefDomainsStat" style="color: var(--low);">--</div>
+            <div class="stat-sub">Unique referring domains</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">Domain Authority / DR</div>
+            <div class="stat-value" id="blDaStat" style="color: #38BDF8;">--</div>
+            <div class="stat-sub">Authority metric</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">Provider Status</div>
+            <div class="stat-value" id="blProviderStat" style="font-size: 1.1rem; color: var(--secondary);">Unconfigured</div>
+            <div class="stat-sub" id="blProviderSub">Configure in Settings</div>
+          </div>
+        </div>
+
+        <div id="backlinksEmptyState" class="card ai-box" style="text-align: center; padding: 2.5rem 1.5rem; margin-bottom: 1.5rem;">
+          <div style="font-size: 2.5rem; color: var(--primary); margin-bottom: 0.75rem;"><i class="fa-solid fa-cloud-arrow-down"></i></div>
+          <h3 style="font-size: 1.2rem; margin-bottom: 0.5rem;">Live Backlink API Configuration</h3>
+          <p style="color: var(--secondary); max-width: 620px; margin: 0 auto 1.25rem auto; line-height: 1.6; font-size: 0.88rem;">
+            In strict compliance with accuracy standards, the platform never generates fake backlink counts or domain rating numbers. Connect your verified Ahrefs, Semrush, Moz, or DataForSEO credentials in Settings to stream live link profiles.
+          </p>
+          <button class="btn btn-primary" onclick="navigate('settings')"><i class="fa-solid fa-key"></i> Configure Backlink Provider in Settings</button>
+        </div>
+
+        <div id="backlinkGapCard" class="card mb-4" style="display: none; margin-bottom: 1.5rem;">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-code-compare" style="color: var(--primary);"></i> Competitor Backlink Gap Analysis</h3>
+            <button class="btn btn-sm btn-secondary" onclick="document.getElementById('backlinkGapCard').style.display='none'">Close</button>
+          </div>
+          <div class="grid-2" style="gap: 1rem; align-items: flex-end; margin-bottom: 1rem;">
+            <div class="form-group" style="margin: 0;">
+              <label>Competitor Domains (comma-separated)</label>
+              <input type="text" id="gapCompetitorsInput" class="form-control" placeholder="competitor1.com, competitor2.com">
+            </div>
+            <div>
+              <button class="btn btn-primary" onclick="runBacklinkGapAnalysis()">
+                <i class="fa-solid fa-magnifying-glass"></i> Analyze Link Gap
+              </button>
+            </div>
+          </div>
+          <div id="backlinkGapResults"></div>
+        </div>
+
+        <div class="card" id="backlinksListCard" style="display: none;">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-list"></i> Discovered Backlinks & Referring Pages</h3>
+          </div>
+          <div style="overflow-x: auto;">
+            <table class="table" id="backlinksTable">
+              <thead>
+                <tr>
+                  <th>Referring Page URL</th>
+                  <th>Domain Rating</th>
+                  <th>Anchor Text</th>
+                  <th>Target URL</th>
+                  <th>Link Type</th>
+                </tr>
+              </thead>
+              <tbody id="backlinksTableBody">
+                <tr><td colspan="5" style="text-align: center; color: var(--secondary); padding: 1.5rem;">No backlink data loaded.</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
@@ -1794,6 +2236,28 @@
       <!-- ─── 10. VIEW: Settings ─────────────────────────────────────────────── -->
       <section id="view-settings" class="view-section" style="display: none;">
         <div class="grid-2">
+          <!-- Theme & Appearance Settings Card -->
+          <div class="card" style="grid-column: span 2;">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-palette" style="color: var(--primary);"></i> Platform Theme & Appearance</h3>
+              <span class="pill badge-info" id="settingsThemeCurrentBadge">Active: Light Mode</span>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 0.25rem 0;">
+              <div>
+                <div style="font-weight: 700; color: var(--text-dark); margin-bottom: 0.25rem;">Dark Mode Experience</div>
+                <div style="font-size: 0.84rem; color: var(--secondary);">Switch between crisp light mode and eye-friendly deep navy dark mode across all audit tools, tables, and reports.</div>
+              </div>
+              <div style="display: flex; gap: 0.65rem; align-items: center;">
+                <button type="button" id="settingsThemeBtnLight" class="btn btn-sm btn-outline-primary" onclick="applyTheme('light')">
+                  <i class="fa-solid fa-sun"></i> <span>☀️ Light Mode</span>
+                </button>
+                <button type="button" id="settingsThemeBtnDark" class="btn btn-sm btn-outline-secondary" onclick="applyTheme('dark')">
+                  <i class="fa-solid fa-moon"></i> <span>🌙 Dark Mode</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
           <!-- AI Provider Settings -->
           <div class="card">
             <div class="card-header">
@@ -1866,10 +2330,81 @@
               <button type="submit" class="btn btn-primary" style="margin-top: 1rem;">Save Platform Settings</button>
             </form>
           </div>
+
+          <!-- Third-Party SEO Integrations & Data Providers -->
+          <div class="card" style="grid-column: span 2;">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-network-wired" style="color: #38BDF8;"></i> Third-Party SEO APIs & External Providers</h3>
+              <span class="pill badge-info">Zero Fake Metrics Policy</span>
+            </div>
+            <form id="providerSettingsForm" onsubmit="handleSaveProviderSettings(event); return false;" novalidate>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Google PageSpeed Insights API Key</label>
+                  <input type="password" id="settingPageSpeedApiKey" class="form-control" placeholder="AIzaSy...">
+                  <small style="color: var(--secondary); font-size: 0.74rem;">Enables live Core Web Vitals (LCP, CLS, INP, FCP) in audits.</small>
+                </div>
+                <div class="form-group">
+                  <label>SERP Data Provider</label>
+                  <select id="settingSerpProvider" class="form-control">
+                    <option value="none">None (Heuristic / No Live Calls)</option>
+                    <option value="valueserp">ValueSERP</option>
+                    <option value="serpapi">SerpAPI</option>
+                    <option value="brightdata">BrightData SERP</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>SERP Provider API Key</label>
+                  <input type="password" id="settingSerpApiKey" class="form-control" placeholder="••••••••••••••••">
+                </div>
+                <div class="form-group">
+                  <label>Keyword Research Provider</label>
+                  <select id="settingKeywordProvider" class="form-control">
+                    <option value="none">None (Crawl Heuristics Only)</option>
+                    <option value="dataforseo">DataForSEO</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Backlink Data Provider</label>
+                  <select id="settingBacklinkProvider" class="form-control">
+                    <option value="none">None (AI Authority Commentary Only)</option>
+                    <option value="ahrefs">Ahrefs API</option>
+                    <option value="semrush">Semrush API</option>
+                    <option value="moz">Moz API</option>
+                    <option value="dataforseo">DataForSEO Backlinks</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Near-Duplicate Similarity Threshold</label>
+                  <input type="number" step="0.05" min="0.5" max="0.99" id="settingNearDupThreshold" class="form-control" value="0.80">
+                  <small style="color: var(--secondary); font-size: 0.74rem;">Jaccard word similarity threshold (default 0.80).</small>
+                </div>
+              </div>
+              <div style="display: flex; gap: 0.75rem; margin-top: 1.25rem;">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Provider Configuration</button>
+              </div>
+            </form>
+          </div>
         </div>
       </section>
     </main>
-  </div>
+
+    <!-- Global Application Static Footer (Outside internal page content & cards) -->
+    <global-footer data-component="footer" class="main-footer-container">
+      <footer class="app-global-footer" role="contentinfo" aria-label="Site Footer">
+        <div class="app-global-footer-container">
+          <p class="app-global-footer-text">
+            &copy; <span class="footer-year">2026</span> <span class="footer-brand-name">Vortex Aziel</span>. All rights reserved.
+          </p>
+        </div>
+      </footer>
+    </global-footer>
+  </div><!-- /#mainLayoutWrapper -->
+</div><!-- /#mainAppView -->
 
   <!-- ─── Modal: New Audit ─────────────────────────────────────────────────── -->
   <div id="newAuditModal" class="modal-backdrop">
@@ -1948,6 +2483,45 @@
             </select>
           </div>
         </div>
+
+        <!-- Collapsible Business Context Section (§1) -->
+        <details style="margin-top: 1rem; border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; background: var(--surface-alt);">
+          <summary style="cursor: pointer; font-size: 0.88rem; font-weight: 700; color: var(--primary); display: flex; align-items: center; gap: 0.5rem;">
+            <i class="fa-solid fa-briefcase"></i> Advanced Business Context & Brand Voice (Optional)
+          </summary>
+          <div style="margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.75rem;">
+            <div class="grid-2">
+              <div class="form-group" style="margin: 0;">
+                <label>Industry / Vertical</label>
+                <input type="text" id="modalIndustry" class="form-control" placeholder="e.g. Renewable Energy, SaaS, Legal">
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label>Target Audience</label>
+                <input type="text" id="modalAudience" class="form-control" placeholder="e.g. Homeowners, Enterprise CTOs">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group" style="margin: 0;">
+                <label>Brand Voice & Tone</label>
+                <input type="text" id="modalBrandVoice" class="form-control" placeholder="e.g. Authoritative, Conversational, Technical">
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label>Main Competitors (comma-separated)</label>
+                <input type="text" id="modalCompetitors" class="form-control" placeholder="competitor1.com, competitor2.com">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group" style="margin: 0;">
+                <label>Business Goals</label>
+                <input type="text" id="modalGoals" class="form-control" placeholder="e.g. Increase organic lead conversion by 30%">
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label>SEO Constraints</label>
+                <input type="text" id="modalConstraints" class="form-control" placeholder="e.g. Cannot change existing URL structure">
+              </div>
+            </div>
+          </div>
+        </details>
 
         <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
           <button type="button" class="btn btn-secondary" onclick="closeNewAuditModal()">Cancel</button>
@@ -2177,7 +2751,7 @@
     </div>
   </div>
 
-  <script src="/js/app.js?v=3.0"></script>
+  <script src="/js/app.js?v=4.1"></script>
 </body>
 
 </html>

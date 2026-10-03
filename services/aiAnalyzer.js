@@ -102,6 +102,9 @@ async function runAIAnalysis(auditId) {
   db.prepare('UPDATE audits SET current_stage = ?, current_activity = ? WHERE id = ?')
     .run('AI Analysis Complete', 'All intelligence reports and developer tasks generated', auditId);
 
+  // Force flush all AI insights and final status to disk immediately
+  if (typeof db.forceSave === 'function') db.forceSave();
+
   console.log(`✅ [AI Intelligence] Finished analysis for audit ${auditId}`);
   return { success: true, auditId };
 }

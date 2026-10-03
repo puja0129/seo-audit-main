@@ -33,7 +33,28 @@ class PureJsDatabase {
     this.filePath = filePath;
     this.tables = {};
     this.autoIncrement = {};
+    // ── Write-batching state ────────────────────────────────────────────────
+    // Dirty flag: set when in-memory data differs from persisted file.
+    // A debounced timer flushes at most once per FLUSH_INTERVAL_MS.
+    // forceSave() bypasses the debounce for critical milestones (audit complete).
+    this._dirty = false;
+    this._flushTimer = null;
+    this._FLUSH_INTERVAL_MS = 200; // max 5 writes/sec instead of thousands
+    this._inTransaction = false;   // when true, skip scheduling (flush at end)
     this.load();
+    this._registerExitFlush();
+  }
+
+  // Register a one-time process-exit handler to flush any pending writes.
+  _registerExitFlush() {
+    const flush = () => { if (this._dirty) this._writeFile(); };
+    process.once('exit', flush);
+    process.once('SIGINT', () => { flush(); process.exit(0); });
+    process.once('SIGTERM', () => { flush(); process.exit(0); });
+    process.once('uncaughtException', (err) => {
+      console.error('Uncaught exception — flushing DB before exit:', err.message);
+      try { flush(); } catch {}
+    });
   }
 
   load() {
@@ -69,7 +90,8 @@ class PureJsDatabase {
     }
   }
 
-  save() {
+  // Internal: write the JSON file to disk immediately.
+  _writeFile() {
     ensureDirs();
     try {
       fs.writeFileSync(this.filePath, JSON.stringify({
@@ -79,9 +101,31 @@ class PureJsDatabase {
       if (fs.existsSync(this.filePath)) {
         this.lastLoadedMtime = fs.statSync(this.filePath).mtimeMs;
       }
+      this._dirty = false;
     } catch (e) {
       console.warn('DB save warning:', e.message);
     }
+  }
+
+  // Debounced save: marks dirty and schedules a flush.
+  // Called after every in-memory mutation.
+  save() {
+    this._dirty = true;
+    if (this._inTransaction) return; // transaction will flush at end
+    if (this._flushTimer) return;   // already scheduled
+    this._flushTimer = setTimeout(() => {
+      this._flushTimer = null;
+      if (this._dirty) this._writeFile();
+    }, this._FLUSH_INTERVAL_MS);
+  }
+
+  // Force-flush immediately — use at critical milestones (audit complete, stage transitions).
+  forceSave() {
+    if (this._flushTimer) {
+      clearTimeout(this._flushTimer);
+      this._flushTimer = null;
+    }
+    if (this._dirty) this._writeFile();
   }
 
   getNextId(table) {
@@ -150,10 +194,17 @@ class PureJsDatabase {
   }
 
   transaction(fn) {
+    // Suppress per-operation debounce scheduling inside the transaction.
+    // Perform exactly ONE flush at the end — same semantics as better-sqlite3.
     return (...args) => {
-      const res = fn(...args);
-      this.save();
-      return res;
+      this._inTransaction = true;
+      try {
+        const res = fn(...args);
+        return res;
+      } finally {
+        this._inTransaction = false;
+        if (this._dirty) this._writeFile(); // one flush for the whole batch
+      }
     };
   }
 
@@ -715,6 +766,7 @@ function stripQuotes(s) {
 // ─── Database Factory ───────────────────────────────────────────────────────
 
 let dbInstance = null;
+let _dbEngineLabel = 'unknown';
 
 function getDB() {
   if (!dbInstance) {
@@ -725,12 +777,21 @@ function getDB() {
       dbInstance = new BetterSqlite3(sqlitePath);
       dbInstance.pragma('journal_mode = WAL');
       dbInstance.pragma('foreign_keys = ON');
+      _dbEngineLabel = 'better-sqlite3';
+      console.log('[DB] Database engine: better-sqlite3 (WAL mode, native performance)');
     } catch {
       // Universal Pure-JS DB Engine fallback
       dbInstance = new PureJsDatabase(JSON_DB_PATH);
+      _dbEngineLabel = 'PureJsDatabase';
+      console.log('[DB] Database engine: PureJsDatabase (JSON file, write-batching active)');
     }
   }
   return dbInstance;
+}
+
+// Returns the active DB engine label — safe to expose in diagnostics.
+function getDbEngineLabel() {
+  return _dbEngineLabel;
 }
 
 /**
@@ -954,4 +1015,4 @@ function seedDedicatedAdmin(db) {
   }
 }
 
-module.exports = { getDB, initDatabase };
+module.exports = { getDB, initDatabase, getDbEngineLabel };

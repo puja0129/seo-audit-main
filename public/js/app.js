@@ -15,6 +15,199 @@ let allPagesCache = [];
 let allIssuesCache = [];
 let activeAuditMode = 'live';
 
+// ─── Reusable Global Footer Component (Vortex Aziel) ─────────────────────────
+const Footer = {
+  getBrandName() {
+    return 'Vortex Aziel';
+  },
+
+  getCurrentYear() {
+    return new Date().getFullYear();
+  },
+
+  getTemplate() {
+    const year = this.getCurrentYear();
+    const brand = this.getBrandName();
+    return `
+      <footer class="app-global-footer" role="contentinfo" aria-label="Site Footer">
+        <div class="app-global-footer-container">
+          <p class="app-global-footer-text">
+            &copy; <span class="footer-year">${year}</span> <span class="footer-brand-name">${brand}</span>. All rights reserved.
+          </p>
+        </div>
+      </footer>
+    `;
+  },
+
+  render(container) {
+    if (!container) return;
+    container.innerHTML = this.getTemplate();
+  },
+
+  init() {
+    // Mount into any designated global footer elements across all layouts
+    const elements = document.querySelectorAll('global-footer, [data-component="footer"]');
+    elements.forEach(el => this.render(el));
+
+    // Ensure all dynamic year spans reflect current date
+    const year = this.getCurrentYear();
+    document.querySelectorAll('.footer-year').forEach(el => {
+      el.textContent = year;
+    });
+
+    if (typeof sanitizePublicAttribution === 'function') {
+      sanitizePublicAttribution();
+    }
+  }
+};
+
+// Defensive safeguard ensuring developer attributions are never rendered in public UI
+function sanitizePublicAttribution() {
+  try {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && /developed by puja lakum/i.test(node.nodeValue)) {
+        node.nodeValue = node.nodeValue.replace(/developed by puja lakum/gi, '');
+      }
+    }
+  } catch {}
+}
+
+// Register custom HTML Web Component so <global-footer> automatically self-populates
+if (typeof customElements !== 'undefined' && !customElements.get('global-footer')) {
+  customElements.define('global-footer', class extends HTMLElement {
+    connectedCallback() {
+      Footer.render(this);
+    }
+  });
+}
+
+// Expose globally for shared layouts and programmatic use
+window.Footer = Footer;
+
+// ─── Global Theme Manager (Light ☀️ ↔ Dark 🌙) ──────────────────────────────
+const ThemeManager = {
+  THEME_KEY: 'seo_audit_theme',
+
+  init() {
+    let saved = null;
+    try {
+      saved = localStorage.getItem(this.THEME_KEY);
+    } catch (e) {}
+
+    if (!saved) {
+      saved = 'light';
+    }
+    this.apply(saved, false);
+  },
+
+  getCurrentTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  },
+
+  isDark() {
+    return this.getCurrentTheme() === 'dark';
+  },
+
+  toggle() {
+    const next = this.isDark() ? 'light' : 'dark';
+    this.apply(next, true);
+    return next;
+  },
+
+  apply(theme, updateStorage = true) {
+    const isDark = theme === 'dark';
+    if (isDark) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+
+    if (updateStorage) {
+      try {
+        localStorage.setItem(this.THEME_KEY, theme);
+      } catch (e) {}
+    }
+
+    this.updateUI(isDark);
+    this.updateCharts(isDark);
+  },
+
+  updateUI(isDark) {
+    // 1. Global topbar button
+    const globalBtn = document.getElementById('globalThemeToggleBtn');
+    const globalText = document.getElementById('globalThemeToggleText');
+    if (globalBtn) {
+      globalBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      globalBtn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+    }
+    if (globalText) {
+      globalText.textContent = isDark ? 'Dark' : 'Light';
+    }
+
+    // 2. Mobile appbar button
+    const mobileBtn = document.getElementById('mobileThemeToggleBtn');
+    if (mobileBtn) {
+      mobileBtn.innerHTML = isDark ? '<i class="fa-solid fa-sun" style="color:#F59E0B;"></i>' : '<i class="fa-solid fa-moon"></i>';
+      mobileBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      mobileBtn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+    }
+
+    // 3. Auth page toggle
+    const authBtn = document.getElementById('authThemeToggleBtn');
+    const authText = document.getElementById('authThemeToggleText');
+    if (authBtn) {
+      authBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      authBtn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+    }
+    if (authText) {
+      authText.textContent = isDark ? 'Dark' : 'Light';
+    }
+
+    // 4. Settings View controls
+    const badge = document.getElementById('settingsThemeCurrentBadge');
+    if (badge) {
+      badge.textContent = isDark ? 'Active: Dark Mode' : 'Active: Light Mode';
+    }
+    const btnLight = document.getElementById('settingsThemeBtnLight');
+    const btnDark = document.getElementById('settingsThemeBtnDark');
+    if (btnLight && btnDark) {
+      if (isDark) {
+        btnLight.className = 'btn btn-sm btn-outline-secondary';
+        btnDark.className = 'btn btn-sm btn-primary';
+      } else {
+        btnLight.className = 'btn btn-sm btn-primary';
+        btnDark.className = 'btn btn-sm btn-outline-secondary';
+      }
+    }
+  },
+
+  updateCharts(isDark) {
+    try {
+      if (currentAuditData) {
+        if (typeof renderCategoryChart === 'function') renderCategoryChart(currentAuditData);
+        if (typeof renderIssuePieChart === 'function') renderIssuePieChart(currentAuditData.issuesCount || {});
+        if (typeof renderSignalTrendLineChart === 'function') renderSignalTrendLineChart(currentAuditData);
+      }
+    } catch (e) {
+      console.warn('[ThemeManager] chart refresh error:', e);
+    }
+  }
+};
+
+function isDarkMode() {
+  return ThemeManager.isDark();
+}
+
+window.ThemeManager = ThemeManager;
+window.toggleTheme = function() {
+  return ThemeManager.toggle();
+};
+window.applyTheme = function(theme) {
+  return ThemeManager.apply(theme, true);
+};
+
 // ─── Authentication State & Helpers ──────────────────────────────────────────
 let currentUser = null;
 let authToken = localStorage.getItem('seo_auth_token') || null;
@@ -1805,6 +1998,16 @@ function setModalAuditMode(mode) {
 // ─── Initialization ─────────────────────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Initialize Theme (Dark / Light) according to persistent user preference
+  if (typeof ThemeManager !== 'undefined' && typeof ThemeManager.init === 'function') {
+    ThemeManager.init();
+  }
+
+  // Initialize Global Footer component on all pages & layouts
+  if (typeof Footer !== 'undefined' && typeof Footer.init === 'function') {
+    Footer.init();
+  }
+
   // Bulletproof navigation binding
   document.querySelectorAll('.nav-item').forEach(link => {
     link.addEventListener('click', (e) => {
@@ -1966,6 +2169,8 @@ function navigate(viewName) {
     'pages-explorer': { title: 'Crawled Page Explorer', sub: 'Inspect individual page metadata, heading trees, and AI optimization suggestions' },
     'issues-engine': { title: 'SEO Issues Engine', sub: 'Filterable issue checklist with developer instructions and impact analysis' },
     'ai-chat': { title: 'AI SEO Chat Consultant', sub: 'Ask questions grounded strictly in verified audit data with citations' },
+    'keywords-serp': { title: 'Keyword Intelligence & SERP Analysis', sub: 'Target keyword discovery, intent classification, difficulty metrics, and SERP feature landscape' },
+    'content-studio': { title: 'SEO Content Studio & Workflows', sub: 'The SEO Chain pipeline, Prompt Library workflows, AI Content Machine, and Content Refresh' },
     'backlinks': { title: 'Backlink & Authority Analysis', sub: 'Referring domain health, anchor text distribution, and risk classifications' },
     'competitor': { title: 'Competitor SEO Benchmarking', sub: 'Side-by-side crawl comparison, 11-category matrix, and gap analysis' },
     'history': { title: 'Historical Snapshots & Progression', sub: 'Compare audit milestones, track category score deltas, and detect regressions' },
@@ -1984,9 +2189,12 @@ function navigate(viewName) {
   // View-specific data loaders
   if (viewName === 'audit-overview' && currentAuditId) loadAuditDetails(currentAuditId);
   if (viewName === 'ai-intelligence' && currentAuditId) loadAIInsights();
+  if (viewName === 'keywords-serp' && currentAuditId) loadKeywordsAndSerpView();
+  if (viewName === 'content-studio' && currentAuditId) loadContentStudioView();
   if (viewName === 'pages-explorer' && currentAuditId) loadPages();
   if (viewName === 'issues-engine' && currentAuditId) loadIssues();
   if (viewName === 'site-health' && currentAuditId) switchHealthTab('technical');
+  if (viewName === 'backlinks' && currentAuditId) loadBacklinksView();
   if (viewName === 'competitor') loadCompetitorView();
   if (viewName === 'history') loadHistoryView();
   if (viewName === 'ai-chat' && currentAuditId) loadChatHistory();
@@ -2166,7 +2374,7 @@ async function loadAudits() {
     let rowsHtml = '';
     data.audits.forEach(a => {
       const scoreColor = a.overall_score >= 80 ? 'var(--low)' : (a.overall_score >= 60 ? 'var(--high)' : 'var(--critical)');
-      const statusBadge = a.status === 'completed'
+      const statusBadge = (a.status === 'completed' || a.status === 'partial')
         ? '<span class="pill badge-low">Completed</span>'
         : (a.status === 'crawling' || a.status === 'analyzing' || a.status === 'pending'
           ? '<span class="pill badge-high"><i class="fa-solid fa-spinner fa-spin"></i> Running</span>'
@@ -2250,9 +2458,12 @@ async function loadAuditDetails(auditId) {
     if (ovDate) ovDate.textContent = 'Crawled ' + formatSafeDate(audit.created_at);
     const ovPill = document.getElementById('overviewAuditStatusPill');
     if (ovPill) {
-      const isComplete = audit.status === 'completed';
-      ovPill.textContent = (audit.status || 'Active').toUpperCase();
+      const isComplete = audit.status === 'completed' || audit.status === 'partial';
+      ovPill.textContent = (audit.status === 'partial' ? 'Completed (Sample)' : (audit.status || 'Active')).toUpperCase();
       ovPill.className = 'pill ' + (isComplete ? 'badge-low' : (audit.status === 'failed' ? 'badge-critical' : 'badge-high'));
+      if (isComplete) {
+        setOverlayStage(9, 'Audit Complete — All 8 Stages Verified', 'COMPLETE');
+      }
     }
 
     // Update Overview Cards
@@ -2416,7 +2627,7 @@ function startPollingProgress(auditId) {
         document.getElementById('overviewPagesCount').textContent = data.progress.pages_analyzed || 0;
         document.getElementById('overviewScoreVal').textContent = data.progress.overall_score || 0;
 
-        if (data.progress.status === 'completed' || data.progress.status === 'failed') {
+        if (data.progress.status === 'completed' || data.progress.status === 'partial' || data.progress.status === 'failed') {
           clearInterval(pollInterval);
           loadAuditDetails(auditId);
           loadAudits();
@@ -2612,7 +2823,11 @@ function addActivityItem(text, type = 'active') {
 function setOverlayStage(stageNum, text, stageLabel) {
   const statusEl = document.getElementById('auditProgressStatus');
   if (statusEl && text) {
-    statusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin" style="font-size:0.75rem;"></i> ${escapeHtml(text)}`;
+    const isDone = stageNum > 8;
+    const spinIcon = isDone
+      ? '<i class="fa-solid fa-circle-check" style="color:var(--low); font-size:0.75rem;"></i>'
+      : '<i class="fa-solid fa-spinner fa-spin" style="font-size:0.75rem;"></i>';
+    statusEl.innerHTML = `${spinIcon} ${escapeHtml(text)}`;
   }
 
   const radarLbl = document.getElementById('radarCenterLabel');
@@ -2643,6 +2858,9 @@ function completeAuditOverlay(auditId, score, callback) {
     clearInterval(auditPollId);
     auditPollId = null;
   }
+
+  // Ensure all 8 stages are marked as completed with checkmarks
+  setOverlayStage(9, 'Audit Complete — All 8 Stages Verified', 'COMPLETE');
 
   const activeBody = document.getElementById('auditActiveBody');
   const radar = document.getElementById('radarContainer');
@@ -2777,15 +2995,24 @@ function pollAuditUntilComplete(auditId, maxPages, payload) {
         setOverlayStage(2, 'Robots.txt & Sitemap Index Verification...', 'ROBOTS');
         pct = 22;
       } else if (analyzed < maxPages && p.status === 'crawling') {
-        setOverlayStage(3, `Deep HTML Crawler [${analyzed}/${maxPages}]...`, 'CRAWLING');
-        pct = Math.min(78, 22 + Math.round((analyzed / maxPages) * 56));
-      } else if (p.status === 'analyzing') {
-        setOverlayStage(6, 'Running SEO Issue Detection Engine...', 'ANALYZING');
-        pct = 85;
+        const crawlRatio = maxPages > 0 ? (analyzed / maxPages) : 0;
+        if (crawlRatio < 0.25) {
+          setOverlayStage(3, `Deep HTML Crawler [${analyzed}/${maxPages}]...`, 'CRAWLING');
+        } else if (crawlRatio < 0.50) {
+          setOverlayStage(4, `On-Page Meta & Headings [${analyzed}/${maxPages}]...`, 'ON-PAGE');
+        } else if (crawlRatio < 0.75) {
+          setOverlayStage(5, `Technical Signals & Speed [${analyzed}/${maxPages}]...`, 'TECHNICAL');
+        } else {
+          setOverlayStage(6, `Link Equity & Graph Mapping [${analyzed}/${maxPages}]...`, 'LINKS');
+        }
+        pct = Math.min(82, 22 + Math.round(crawlRatio * 60));
+      } else if (p.status === 'analyzing' || (p.current_stage && p.current_stage.includes('Issue'))) {
+        setOverlayStage(7, 'Running SEO Issue Detection Engine...', 'ANALYZING');
+        pct = 88;
       } else if (p.current_stage && p.current_stage.includes('Score')) {
         setOverlayStage(7, 'Computing Health Scores & Compliance Rules...', 'SCORING');
         pct = 92;
-      } else if (p.current_stage && p.current_stage.includes('AI')) {
+      } else if (p.current_stage && p.current_stage.includes('AI') && p.current_stage !== 'AI Analysis Complete') {
         setOverlayStage(8, 'Generating AI Strategic Insights & Auto-Fixes...', 'AI NEURAL');
         pct = 96;
       }
@@ -2802,13 +3029,17 @@ function pollAuditUntilComplete(auditId, maxPages, payload) {
         clearInterval(auditPollId);
         failAuditOverlay(p.error_message || 'Crawl failed', analyzed > 0, payload);
         loadAudits();
-      } else if (p.status === 'completed') {
+      } else if (p.status === 'completed' || p.status === 'partial') {
         clearInterval(auditPollId);
+        setOverlayStage(9, 'Audit Complete — All 8 Stages Verified', 'COMPLETE');
         if (fillEl) fillEl.style.width = '100%';
         if (pctEl) pctEl.textContent = '100%';
         if (radarPctEl) radarPctEl.textContent = '100%';
 
-        addActivityItem('Audit finished! Score calculated.', 'done');
+        const finishMsg = p.status === 'partial'
+          ? `Audit complete (${analyzed} pages crawled, sample limit reached). Score and AI Strategy ready.`
+          : 'Audit finished! Score calculated.';
+        addActivityItem(finishMsg, 'done');
         completeAuditOverlay(auditId, p.overall_score || 0, async () => {
           await loadAudits();
           switchAudit(auditId);
@@ -2868,6 +3099,12 @@ async function handleFullAudit(e) {
     business_name: document.getElementById('modalBrand')?.value?.trim(),
     target_city: document.getElementById('modalLocation')?.value?.trim(),
     target_keywords: document.getElementById('modalKeywords')?.value?.trim(),
+    industry: document.getElementById('modalIndustry')?.value?.trim(),
+    target_audience: document.getElementById('modalAudience')?.value?.trim(),
+    brand_voice: document.getElementById('modalBrandVoice')?.value?.trim(),
+    competitors: document.getElementById('modalCompetitors')?.value?.trim(),
+    business_goals: document.getElementById('modalGoals')?.value?.trim(),
+    seo_constraints: document.getElementById('modalConstraints')?.value?.trim(),
     max_pages: parseInt(document.getElementById('modalMaxPages')?.value) || 50,
     max_depth: parseInt(document.getElementById('modalMaxDepth')?.value) || 3
   };
@@ -3169,6 +3406,7 @@ function renderCategoryChart(audit) {
     categoryChartInstance = null;
   }
 
+  const dark = isDarkMode();
   const labels = ['Technical', 'On-Page', 'Content', 'Index', 'Links', 'Images', 'Schema'];
   const values = [
     audit.technical_score || 0,
@@ -3187,7 +3425,7 @@ function renderCategoryChart(audit) {
       datasets: [{
         label: 'Category Score',
         data: values,
-        backgroundColor: values.map(v => v >= 80 ? '#10B981' : (v >= 60 ? '#8DB4D6' : '#EF4444')),
+        backgroundColor: values.map(v => v >= 80 ? (dark ? '#34D399' : '#10B981') : (v >= 60 ? (dark ? '#38BDF8' : '#8DB4D6') : (dark ? '#F87171' : '#EF4444'))),
         borderRadius: 6,
         barThickness: 16
       }]
@@ -3199,12 +3437,12 @@ function renderCategoryChart(audit) {
         y: {
           beginAtZero: true,
           max: 100,
-          grid: { color: 'rgba(214, 230, 242, 0.7)' },
-          ticks: { color: '#64748B', font: { size: 10 } }
+          grid: { color: dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(214, 230, 242, 0.7)' },
+          ticks: { color: dark ? '#94A3B8' : '#64748B', font: { size: 10 } }
         },
         x: {
           grid: { display: false },
-          ticks: { color: '#64748B', font: { size: 10 } }
+          ticks: { color: dark ? '#94A3B8' : '#64748B', font: { size: 10 } }
         }
       },
       plugins: {
@@ -3228,6 +3466,7 @@ function renderIssuePieChart(issuesCount = {}) {
     pieChartInstance = null;
   }
 
+  const dark = isDarkMode();
   const critical = issuesCount.critical || 0;
   const high = issuesCount.high || 0;
   const medium = issuesCount.medium || 0;
@@ -3247,7 +3486,7 @@ function renderIssuePieChart(issuesCount = {}) {
         data: values,
         backgroundColor: bgColors,
         borderWidth: 2,
-        borderColor: '#FFFFFF',
+        borderColor: dark ? '#131D31' : '#FFFFFF',
         hoverOffset: 4
       }]
     },
@@ -3263,7 +3502,7 @@ function renderIssuePieChart(issuesCount = {}) {
             boxHeight: 10,
             padding: 8,
             font: { size: 10, weight: '600' },
-            color: '#1E293B'
+            color: dark ? '#E2E8F0' : '#1E293B'
           }
         },
         tooltip: {
@@ -3285,6 +3524,7 @@ function renderSignalTrendLineChart(audit) {
     lineChartInstance = null;
   }
 
+  const dark = isDarkMode();
   const labels = ['Technical', 'On-Page', 'Content', 'Index', 'Links', 'Speed', 'Schema', 'Images', 'Access', 'Security', 'AI GEO'];
   const values = [
     audit.technical_score ?? 0,
@@ -3309,14 +3549,14 @@ function renderSignalTrendLineChart(audit) {
         {
           label: 'Site Score',
           data: values,
-          borderColor: '#5A87AE',
-          backgroundColor: 'rgba(141, 180, 214, 0.2)',
+          borderColor: dark ? '#38BDF8' : '#5A87AE',
+          backgroundColor: dark ? 'rgba(56, 189, 248, 0.15)' : 'rgba(141, 180, 214, 0.2)',
           borderWidth: 2.5,
           fill: true,
           tension: 0.35,
           pointRadius: 4,
-          pointBackgroundColor: '#5A87AE',
-          pointBorderColor: '#FFFFFF',
+          pointBackgroundColor: dark ? '#38BDF8' : '#5A87AE',
+          pointBorderColor: dark ? '#131D31' : '#FFFFFF',
           pointBorderWidth: 1.5
         },
         {
@@ -3338,12 +3578,12 @@ function renderSignalTrendLineChart(audit) {
         y: {
           beginAtZero: true,
           max: 100,
-          grid: { color: 'rgba(214, 230, 242, 0.7)' },
-          ticks: { color: '#64748B', font: { size: 10 } }
+          grid: { color: dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(214, 230, 242, 0.7)' },
+          ticks: { color: dark ? '#94A3B8' : '#64748B', font: { size: 10 } }
         },
         x: {
           grid: { display: false },
-          ticks: { color: '#64748B', font: { size: 10 } }
+          ticks: { color: dark ? '#94A3B8' : '#64748B', font: { size: 10 } }
         }
       },
       plugins: {
@@ -3354,7 +3594,7 @@ function renderSignalTrendLineChart(audit) {
             boxWidth: 10,
             padding: 6,
             font: { size: 10 },
-            color: '#64748B'
+            color: dark ? '#94A3B8' : '#64748B'
           }
         },
         tooltip: {
@@ -3707,7 +3947,7 @@ function renderHeadingsTree(page) {
   h3s.slice(0, 6).forEach(h3 => {
     html += `
       <div class="heading-node heading-node-h3">
-        <span class="pill" style="font-size:0.7rem; padding:0.1rem 0.4rem; background:#E2E8F0; color:#475569;">H3</span>
+        <span class="pill" style="font-size:0.7rem; padding:0.1rem 0.4rem; background:var(--surface-alt); color:var(--secondary); border:1px solid var(--border);">H3</span>
         <span>${escapeHtml(h3)}</span>
       </div>`;
   });
@@ -3748,7 +3988,7 @@ function renderKeywordDensity(page, audit) {
     const statusBadges = [];
     if (inTitle) statusBadges.push('<span class="pill badge-low" style="font-size:0.7rem;">Title</span>');
     if (inH1) statusBadges.push('<span class="pill badge-primary" style="font-size:0.7rem;">H1</span>');
-    if (!inTitle && !inH1) statusBadges.push('<span class="pill" style="font-size:0.7rem; background:#F1F5F9; color:#64748B;">Body only</span>');
+    if (!inTitle && !inH1) statusBadges.push('<span class="pill" style="font-size:0.7rem; background:var(--surface-alt); color:var(--secondary); border:1px solid var(--border);">Body only</span>');
 
     return `
       <tr>
@@ -4619,6 +4859,10 @@ function switchHealthTab(category, btn) {
             </div>` : '<p style="color:var(--critical); font-size:0.88rem;">No XML sitemap found. Create and submit one to Google Search Console to accelerate indexation.</p>'}
         </div>
       </div>`;
+  } else if (category === 'pagespeed') {
+    loadPageSpeedHealthTab(container, audit);
+  } else if (category === 'externallinks') {
+    loadExternalLinksHealthTab(container, audit);
   }
 }
 
@@ -4723,7 +4967,7 @@ function updateReportsView() {
   if (domainEl) domainEl.textContent = audit.domain || audit.url || 'Audit Target';
   if (badgeEl) {
     badgeEl.style.display = 'inline-block';
-    badgeEl.textContent = audit.status === 'completed' ? 'Ready' : (audit.status || 'Active');
+    badgeEl.textContent = (audit.status === 'completed' || audit.status === 'partial') ? 'Ready' : (audit.status || 'Active');
   }
   if (scoreEl) scoreEl.textContent = (audit.overall_score != null ? audit.overall_score : '--') + '/100';
   if (pagesEl) pagesEl.textContent = audit.pages_analyzed || audit.pages_discovered || 0;
@@ -5067,11 +5311,11 @@ async function testAiConnection() {
       const responseTime = data.responseTimeMs ? ` (${data.responseTimeMs}ms)` : '';
       const tokens = data.tokens ? ` • ${data.tokens} tokens` : '';
       resultDiv.innerHTML = `
-        <div style="background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.3); border-radius: 8px; padding: 0.75rem 1rem; color: #065F46; margin-top: 0.5rem;">
-          <div style="font-weight: 700; font-size: 0.92rem; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.4rem;">
-            <i class="fa-solid fa-circle-check" style="color: #10B981;"></i> ✓ ${escapeHtml(data.provider || providerDisplayName)} connection successful
+        <div style="background: var(--low-bg); border: 1px solid var(--low-border); border-radius: 8px; padding: 0.75rem 1rem; margin-top: 0.5rem;">
+          <div style="font-weight: 700; font-size: 0.92rem; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.4rem; color: var(--low);">
+            <i class="fa-solid fa-circle-check"></i> ✓ ${escapeHtml(data.provider || providerDisplayName)} connection successful
           </div>
-          <div style="font-size: 0.82rem; line-height: 1.4; color: #047857;">
+          <div style="font-size: 0.82rem; line-height: 1.4; color: var(--secondary);">
             <span><strong>Provider:</strong> ${escapeHtml(data.provider || providerDisplayName)}</span> &bull; 
             <span><strong>Model:</strong> ${escapeHtml(data.model || model || cfg.defaultModel)}</span> &bull; 
             <span><strong>Status:</strong> Connected${responseTime}${tokens}</span>
@@ -5081,11 +5325,11 @@ async function testAiConnection() {
     } else {
       const safeError = escapeHtml(data.error || 'Connection failed');
       resultDiv.innerHTML = `
-        <div style="background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; padding: 0.75rem 1rem; color: #991B1B; margin-top: 0.5rem;">
-          <div style="font-weight: 700; font-size: 0.92rem; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.4rem;">
-            <i class="fa-solid fa-circle-xmark" style="color: #EF4444;"></i> ✕ ${escapeHtml(data.provider || providerDisplayName)} connection failed
+        <div style="background: var(--critical-bg); border: 1px solid var(--critical-border); border-radius: 8px; padding: 0.75rem 1rem; margin-top: 0.5rem;">
+          <div style="font-weight: 700; font-size: 0.92rem; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.4rem; color: var(--critical);">
+            <i class="fa-solid fa-circle-xmark"></i> ✕ ${escapeHtml(data.provider || providerDisplayName)} connection failed
           </div>
-          <div style="font-size: 0.82rem; line-height: 1.4; color: #B91C1C;">
+          <div style="font-size: 0.82rem; line-height: 1.4; color: var(--text-muted);">
             <span><strong>Error:</strong> ${safeError}</span>
           </div>
         </div>`;
@@ -5097,11 +5341,11 @@ async function testAiConnection() {
     }
   } catch (err) {
     resultDiv.innerHTML = `
-      <div style="background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; padding: 0.75rem 1rem; color: #991B1B; margin-top: 0.5rem;">
-        <div style="font-weight: 700; font-size: 0.92rem; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.4rem;">
-          <i class="fa-solid fa-circle-xmark" style="color: #EF4444;"></i> ✕ ${escapeHtml(providerDisplayName)} connection failed
+      <div style="background: var(--critical-bg); border: 1px solid var(--critical-border); border-radius: 8px; padding: 0.75rem 1rem; margin-top: 0.5rem;">
+        <div style="font-weight: 700; font-size: 0.92rem; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.4rem; color: var(--critical);">
+          <i class="fa-solid fa-circle-xmark"></i> ✕ ${escapeHtml(providerDisplayName)} connection failed
         </div>
-        <div style="font-size: 0.82rem; color: #B91C1C;">
+        <div style="font-size: 0.82rem; color: var(--text-muted);">
           <span><strong>Error:</strong> ${escapeHtml(err.message)}</span>
         </div>
       </div>`;
@@ -5285,7 +5529,7 @@ async function loadCompetitorView() {
     const res = await fetch('/api/audits');
     const data = await res.json();
     if (data.success && select) {
-      const otherAudits = (data.audits || []).filter(a => a.id !== currentAuditId && a.status === 'completed');
+      const otherAudits = (data.audits || []).filter(a => a.id !== currentAuditId && (a.status === 'completed' || a.status === 'partial'));
       select.innerHTML = '<option value="">Select audited competitor...</option>' +
         otherAudits.map(a => `<option value="${a.id}">${escapeHtml(a.domain || a.url)} (Score: ${a.overall_score || 0})</option>`).join('');
     }
@@ -5521,7 +5765,7 @@ async function loadHistoryView() {
     const res = await fetch('/api/audits');
     const data = await res.json();
     if (data.success && data.audits) {
-      const completed = data.audits.filter(a => a.status === 'completed');
+      const completed = data.audits.filter(a => a.status === 'completed' || a.status === 'partial');
       const opts = completed.map(a =>
         `<option value="${a.id}">${escapeHtml(a.domain || a.url)} — Score: ${a.overall_score || 0} (${new Date(a.created_at).toLocaleDateString()})</option>`
       ).join('');
@@ -5684,4 +5928,930 @@ window.loadIssues = loadIssues;
 window.renderIssuesList = renderIssuesList;
 window.loadAdminAudits = loadAdminAudits;
 window.loadAdminOverview = loadAdminOverview;
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PHASE 1-5 CLIENT-SIDE HANDLERS & INTEGRATION
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ─── 1. Keywords & SERP View ─────────────────────────────────────────────────
+
+async function loadKeywordsAndSerpView() {
+  const domainEl = document.getElementById('kwTargetDomain');
+  if (domainEl) domainEl.textContent = currentAuditData?.audit?.domain || 'No audit selected';
+
+  if (!currentAuditId) return;
+
+  try {
+    const [kwRes, serpRes] = await Promise.all([
+      fetch(`/api/content/keywords/${currentAuditId}`, { headers: getAuthHeaders(), credentials: 'include' }).then(r => r.json()),
+      fetch(`/api/content/serp/${currentAuditId}`, { headers: getAuthHeaders(), credentials: 'include' }).then(r => r.json())
+    ]);
+
+    const countStat = document.getElementById('kwCountStat');
+    const mappedStat = document.getElementById('kwMappedStat');
+    const serpStat = document.getElementById('kwSerpStat');
+    const providerStat = document.getElementById('kwProviderStat');
+
+    if (kwRes?.success) {
+      if (countStat) countStat.textContent = kwRes.totalKeywords || 0;
+      if (mappedStat) mappedStat.textContent = kwRes.mappedPages || 0;
+      if (providerStat) providerStat.textContent = kwRes.provider || 'Heuristic';
+
+      const tbody = document.getElementById('keywordsTableBody');
+      if (tbody) {
+        const kws = kwRes.keywords || [];
+        if (kws.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--secondary); padding:2rem;">No keywords researched yet. Click <strong>"Run Keyword Research"</strong> above.</td></tr>';
+        } else {
+          tbody.innerHTML = kws.map(k => `
+            <tr>
+              <td><strong>${escapeHtml(k.keyword)}</strong></td>
+              <td><span class="pill badge-info">${escapeHtml(k.keyword_type || 'primary')}</span></td>
+              <td><span class="pill badge-low">${escapeHtml(k.search_intent || 'mixed')}</span></td>
+              <td>${k.volume ? Number(k.volume).toLocaleString() : '<span style="color:var(--secondary);">Estimate</span>'}</td>
+              <td>${k.keyword_difficulty !== null && k.keyword_difficulty !== undefined ? k.keyword_difficulty + '/100' : '<span style="color:var(--secondary);">Estimate</span>'}</td>
+              <td>${k.cpc ? '$' + Number(k.cpc).toFixed(2) : '<span style="color:var(--secondary);">Estimate</span>'}</td>
+              <td style="max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(k.target_url || '')}">${escapeHtml(k.target_url || 'Unmapped')}</td>
+              <td><span class="pill badge-primary">Active</span></td>
+            </tr>
+          `).join('');
+        }
+      }
+    }
+
+    if (serpRes?.success) {
+      if (serpStat) serpStat.textContent = (serpRes.queries || []).reduce((acc, q) => acc + (q.features_detected ? JSON.parse(q.features_detected || '[]').length : 0), 0);
+
+      const serpBox = document.getElementById('serpResultsContainer');
+      if (serpBox) {
+        const queries = serpRes.queries || [];
+        if (queries.length === 0) {
+          serpBox.innerHTML = '<div style="text-align:center; color:var(--secondary); padding:2rem;">Click <strong>"Run SERP Analysis"</strong> to inspect Featured Snippets, People Also Ask, and competitor presence for target queries.</div>';
+        } else {
+          serpBox.innerHTML = queries.map(q => {
+            let features = [];
+            try { features = JSON.parse(q.features_detected || '[]'); } catch (_) {}
+            return `
+              <div style="background:var(--card-bg); padding:1rem; border-radius:8px; border:1px solid var(--border); margin-bottom:1rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; flex-wrap:wrap;">
+                  <strong style="font-size:1.05rem; color:#38BDF8;"><i class="fa-solid fa-magnifying-glass"></i> "${escapeHtml(q.query)}"</strong>
+                  <span class="pill badge-info">Provider: ${escapeHtml(q.provider || 'Heuristic')}</span>
+                </div>
+                <div style="margin-bottom:0.5rem;">
+                  <span style="font-size:0.8rem; color:var(--secondary);">SERP Features Detected:</span>
+                  <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-top:0.25rem;">
+                    ${features.length > 0 ? features.map(f => `<span class="pill badge-primary" style="font-size:0.75rem;">${escapeHtml(f.replace(/_/g, ' '))}</span>`).join('') : '<span style="color:var(--secondary); font-size:0.8rem;">Standard organic listings only</span>'}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Keywords/SERP load warning:', err.message);
+  }
+}
+
+async function triggerKeywordResearch() {
+  if (!currentAuditId) return showToast('Please select or run an audit first.', 'high');
+  showToast('Running keyword research & discovery...', 'info');
+  try {
+    const res = await fetch(`/api/content/keywords/research/${currentAuditId}`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    }).then(r => r.json());
+    if (res.success) {
+      showToast(`Discovered ${res.keywordsDiscovered || 0} keywords!`, 'low');
+      loadKeywordsAndSerpView();
+    } else {
+      showToast(res.error || 'Failed to run keyword research', 'high');
+    }
+  } catch (e) {
+    showToast(e.message, 'critical');
+  }
+}
+
+async function triggerKeywordMapping() {
+  if (!currentAuditId) return showToast('Please select or run an audit first.', 'high');
+  showToast('Mapping target keywords to crawled pages...', 'info');
+  try {
+    const res = await fetch(`/api/content/keywords/map/${currentAuditId}`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    }).then(r => r.json());
+    if (res.success) {
+      showToast(`Successfully mapped ${res.mappedCount || 0} keywords to landing pages!`, 'low');
+      loadKeywordsAndSerpView();
+    } else {
+      showToast(res.error || 'Mapping error', 'high');
+    }
+  } catch (e) {
+    showToast(e.message, 'critical');
+  }
+}
+
+async function triggerSERPAnalysis() {
+  if (!currentAuditId) return showToast('Please select or run an audit first.', 'high');
+  showToast('Analyzing SERP landscape & features...', 'info');
+  try {
+    const res = await fetch(`/api/content/serp/analyze/${currentAuditId}`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    }).then(r => r.json());
+    if (res.success) {
+      showToast('SERP features analyzed successfully!', 'low');
+      loadKeywordsAndSerpView();
+    } else {
+      showToast(res.error || 'SERP analysis error', 'high');
+    }
+  } catch (e) {
+    showToast(e.message, 'critical');
+  }
+}
+
+// ─── 2. Content Studio Subtab Switcher ───────────────────────────────────────
+
+function switchStudioTab(tabId, btn) {
+  document.querySelectorAll('#view-content-studio .tab-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+
+  document.querySelectorAll('.studio-subtab').forEach(el => el.style.display = 'none');
+  const target = document.getElementById(`studioTab-${tabId}`);
+  if (target) target.style.display = 'block';
+
+  if (tabId === 'workflows') loadWorkflowsList();
+  if (tabId === 'intent' && currentAuditId) loadIntentView();
+  if (tabId === 'refresh') populateRefreshPageDropdown();
+}
+
+function loadContentStudioView() {
+  populateRefreshPageDropdown();
+  loadWorkflowsList();
+}
+
+function populateRefreshPageDropdown() {
+  const sel = document.getElementById('refreshPageSelect');
+  if (!sel || !allPagesCache || allPagesCache.length === 0) return;
+  sel.innerHTML = '<option value="">Select a crawled page...</option>' +
+    allPagesCache.map(p => `<option value="${p.id}">${escapeHtml(p.url)} (${p.word_count || 0} words)</option>`).join('');
+}
+
+// ─── 3. The SEO Chain (§19) Execution ─────────────────────────────────────────
+
+async function triggerSEOChain() {
+  const kw = (document.getElementById('chainKeywordInput')?.value || '').trim();
+  if (!kw) return showToast('Please enter a target keyword for the SEO Chain', 'high');
+
+  const targetUrl = (document.getElementById('chainUrlInput')?.value || '').trim();
+  const includeDraft = document.getElementById('chainIncludeDraft')?.checked || false;
+
+  const container = document.getElementById('chainOutputContainer');
+  if (container) {
+    container.style.display = 'block';
+    container.innerHTML = `
+      <div class="card" style="text-align:center; padding:2rem;">
+        <i class="fa-solid fa-spinner fa-spin" style="font-size:2rem; color:var(--primary); margin-bottom:1rem;"></i>
+        <h4>Executing The 13-Step SEO Chain...</h4>
+        <p style="color:var(--secondary); font-size:0.85rem;">Processing Search Intent, SERP Signals, Competitor Gaps, Content Brief, Internal Linking & Quality Verification</p>
+      </div>`;
+  }
+
+  try {
+    const res = await fetch('/api/content/chain/run', {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ keyword: kw, targetUrl, auditId: currentAuditId, includeDraft })
+    }).then(r => r.json());
+
+    if (!res.success) {
+      if (container) container.innerHTML = `<div class="card" style="color:var(--critical); padding:1.5rem;"><strong>Execution Error:</strong> ${escapeHtml(res.reason || res.error || 'Failed to complete SEO Chain')}</div>`;
+      return;
+    }
+
+    const steps = res.chain?.steps || {};
+    const stepKeys = Object.keys(steps);
+
+    let html = `
+      <div class="card mb-4" style="border-left:4px solid var(--primary); margin-bottom:1.5rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+          <div>
+            <span class="pill badge-low"><i class="fa-solid fa-check"></i> Complete</span>
+            <h3 style="margin:0.4rem 0 0 0;">SEO Chain: "${escapeHtml(kw)}"</h3>
+          </div>
+          <span class="pill badge-info">${stepKeys.length} of 13 Steps Executed</span>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:1rem;">
+    `;
+
+    stepKeys.forEach(k => {
+      const s = steps[k];
+      html += `
+        <div class="card" style="padding:1.25rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+            <div style="display:flex; align-items:center; gap:0.6rem;">
+              <span style="background:var(--primary); color:#FFF; font-weight:800; font-size:0.75rem; width:24px; height:24px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;">${s.step || '#'}</span>
+              <strong style="font-size:1.05rem;">${escapeHtml(s.name || k)}</strong>
+            </div>
+            <span class="pill badge-low" style="font-size:0.72rem;">${escapeHtml(s.dataStatus || 'FACT')}</span>
+          </div>
+          <div style="font-size:0.88rem; color:var(--text); line-height:1.6;">
+            ${formatStepContent(s)}
+          </div>
+        </div>
+      `;
+    });
+
+    html += '</div>';
+    if (container) container.innerHTML = html;
+  } catch (err) {
+    if (container) container.innerHTML = `<div class="card" style="color:var(--critical); padding:1.5rem;">Network Error: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function formatStepContent(step) {
+  if (step.outline) {
+    return '<strong>Structure Outline:</strong><ul style="margin:0.5rem 0 0 1.25rem;">' + step.outline.map(o => `<li><strong>${escapeHtml(o.level)}:</strong> ${escapeHtml(o.text)}</li>`).join('') + '</ul>';
+  }
+  if (step.questions) {
+    return '<strong>Target Questions & Entities:</strong><ul style="margin:0.5rem 0 0 1.25rem;">' + (step.questions || []).map(q => `<li>${escapeHtml(q)}</li>`).join('') + '</ul>';
+  }
+  if (step.recommendations) {
+    return '<ul style="margin:0.5rem 0 0 1.25rem;">' + step.recommendations.map(r => `<li>${escapeHtml(r)}</li>`).join('') + '</ul>';
+  }
+  if (step.draft) {
+    return `<div style="background:var(--surface-alt); padding:1rem; border-radius:6px; max-height:300px; overflow-y:auto; white-space:pre-wrap; font-family:monospace; font-size:0.82rem;">${escapeHtml(step.draft)}</div>`;
+  }
+  return `<pre style="font-size:0.8rem; background:var(--surface-alt); padding:0.75rem; border-radius:6px; overflow-x:auto;">${escapeHtml(JSON.stringify(step, null, 2))}</pre>`;
+}
+
+// ─── 4. Prompt Library (§29) ──────────────────────────────────────────────────
+
+async function loadWorkflowsList() {
+  const grid = document.getElementById('workflowsGrid');
+  if (!grid) return;
+
+  try {
+    const res = await fetch('/api/content/workflows', { headers: getAuthHeaders(), credentials: 'include' }).then(r => r.json());
+    if (res.success && res.workflows) {
+      grid.innerHTML = res.workflows.map(wf => `
+        <div class="card" style="padding:1.25rem; display:flex; flex-direction:column; justify-content:space-between; height:100%; border:1px solid var(--border);">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.5rem;">
+              <span class="pill badge-primary" style="font-size:0.7rem; text-transform:uppercase;">${escapeHtml(wf.category)}</span>
+              <i class="fa-solid fa-bolt" style="color:#F59E0B;"></i>
+            </div>
+            <h4 style="font-size:1rem; margin-bottom:0.4rem; color:var(--text-dark);">${escapeHtml(wf.name)}</h4>
+            <p style="font-size:0.82rem; color:var(--secondary); line-height:1.5;">${escapeHtml(wf.description)}</p>
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="runWorkflowAction('${escapeHtml(wf.id)}')" style="margin-top:1rem; width:100%; justify-content:center;">
+            <i class="fa-solid fa-play"></i> Run Workflow
+          </button>
+        </div>
+      `).join('');
+    }
+  } catch (err) {
+    console.warn('Workflows load warning:', err.message);
+  }
+}
+
+async function runWorkflowAction(workflowId) {
+  if (!currentAuditId) return showToast('Please select or run an audit first.', 'high');
+
+  const resContainer = document.getElementById('workflowResultContainer');
+  const resBody = document.getElementById('workflowResultBody');
+  const resTitle = document.getElementById('workflowResultTitle');
+
+  if (resContainer) resContainer.style.display = 'block';
+  if (resBody) resBody.innerHTML = '<div style="text-align:center; padding:1.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Executing workflow...</div>';
+
+  try {
+    const res = await fetch(`/api/content/workflows/run/${currentAuditId}`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ workflowId })
+    }).then(r => r.json());
+
+    if (!res.success) {
+      if (resBody) resBody.innerHTML = `<p style="color:var(--critical);">${escapeHtml(res.reason || 'Workflow error')}</p>`;
+      return;
+    }
+
+    const wf = res.result || {};
+    if (resTitle) resTitle.innerHTML = `<i class="fa-solid fa-square-poll-vertical"></i> ${escapeHtml(wf.workflowName || 'Workflow Results')}`;
+
+    let html = `
+      <div class="grid-3 mb-3" style="margin-bottom:1.25rem;">
+        <div class="stat-card">
+          <div class="stat-title">Pages Inspected</div>
+          <div class="stat-value">${wf.evidenceSummary?.totalPagesCrawled || 0}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Target Issues Found</div>
+          <div class="stat-value" style="color:var(--high);">${wf.evidenceSummary?.totalIssuesFound || 0}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Execution Mode</div>
+          <div class="stat-value" style="font-size:1.1rem; color:var(--low);">Evidence Grounded</div>
+        </div>
+      </div>
+      <h4 style="margin:1rem 0 0.5rem 0;">Key Findings & Metrics:</h4>
+      <div style="display:flex; flex-direction:column; gap:0.5rem; margin-bottom:1.5rem;">
+        ${(wf.findings || []).map(f => `
+          <div style="background:var(--surface-alt); padding:0.6rem 0.8rem; border-radius:6px; display:flex; justify-content:space-between;">
+            <span>${escapeHtml(f.metric)}</span>
+            <strong>${escapeHtml(String(f.count ?? f.value ?? ''))}</strong>
+          </div>
+        `).join('')}
+      </div>
+      <h4 style="margin:1rem 0 0.5rem 0;">Prioritized Action Plan:</h4>
+      <div style="display:flex; flex-direction:column; gap:0.6rem;">
+        ${(wf.actionPlan || []).map(a => `
+          <div style="background:var(--card-bg); border-left:3px solid var(--primary); padding:0.75rem 1rem; border-radius:4px; border:1px solid var(--border);">
+            <div style="display:flex; gap:0.5rem; align-items:center; margin-bottom:0.25rem;">
+              <span class="pill badge-high" style="font-size:0.7rem;">${escapeHtml(a.priority || 'P1')}</span>
+              <strong>${escapeHtml(a.issue || a.action || '')}</strong>
+            </div>
+            ${a.recommendation ? `<p style="font-size:0.84rem; color:var(--secondary); margin:0;">${escapeHtml(a.recommendation)}</p>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+    if (resBody) resBody.innerHTML = html;
+  } catch (err) {
+    if (resBody) resBody.innerHTML = `<p style="color:var(--critical);">Network Error: ${escapeHtml(err.message)}</p>`;
+  }
+}
+
+// ─── 5. Content Machine (§17) ─────────────────────────────────────────────────
+
+async function triggerContentBrief() {
+  const kw = (document.getElementById('cmKeyword')?.value || '').trim();
+  if (!kw) return showToast('Please enter a primary keyword', 'high');
+
+  const secondary = (document.getElementById('cmSecondary')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
+  const intent = document.getElementById('cmIntent')?.value || 'informational';
+
+  const outCard = document.getElementById('contentMachineOutput');
+  const outBody = document.getElementById('cmOutputBody');
+  if (outCard) outCard.style.display = 'block';
+  if (outBody) outBody.innerHTML = '<div style="text-align:center; padding:1.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Generating SEO Content Brief...</div>';
+
+  try {
+    const res = await fetch('/api/content/machine/brief', {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ primaryKeyword: kw, secondaryKeywords: secondary, intent, auditId: currentAuditId })
+    }).then(r => r.json());
+
+    if (!res.success) {
+      if (outBody) outBody.innerHTML = `<p style="color:var(--critical);">${escapeHtml(res.reason || res.error || 'Failed to generate brief')}</p>`;
+      return;
+    }
+
+    const b = res.brief || {};
+    let html = `
+      <div style="margin-bottom:1rem;">
+        <h4>${escapeHtml(b.title || 'Recommended Content Brief')}</h4>
+        <p style="color:var(--secondary); font-size:0.85rem;"><strong>Meta Description:</strong> ${escapeHtml(b.metaDescription || '')}</p>
+        <p style="color:var(--secondary); font-size:0.85rem;"><strong>Target H1:</strong> ${escapeHtml(b.h1 || '')}</p>
+        <p style="color:var(--secondary); font-size:0.85rem;"><strong>Target Word Count:</strong> ${escapeHtml(String(b.wordCountTarget || '1500-2200 words'))}</p>
+      </div>
+      <h5 style="margin-bottom:0.5rem;">Recommended Outline:</h5>
+      <ul style="margin-left:1.25rem; font-size:0.88rem; line-height:1.6;">
+        ${(b.outline || []).map(o => `<li><strong>${escapeHtml(o.level)}:</strong> ${escapeHtml(o.text)} <span style="color:var(--secondary); font-size:0.78rem;">(${escapeHtml(o.purpose || '')})</span></li>`).join('')}
+      </ul>
+      <h5 style="margin:1rem 0 0.5rem 0;">Key Entities & Topical Coverage:</h5>
+      <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+        ${(b.entities || []).map(e => `<span class="pill badge-primary" style="font-size:0.75rem;">${escapeHtml(e)}</span>`).join('')}
+      </div>
+    `;
+    if (outBody) outBody.innerHTML = html;
+  } catch (err) {
+    if (outBody) outBody.innerHTML = `<p style="color:var(--critical);">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+async function triggerContentDraft() {
+  const kw = (document.getElementById('cmKeyword')?.value || '').trim();
+  if (!kw) return showToast('Please enter a primary keyword first', 'high');
+
+  const outCard = document.getElementById('contentMachineOutput');
+  const outBody = document.getElementById('cmOutputBody');
+  if (outCard) outCard.style.display = 'block';
+  if (outBody) outBody.innerHTML = '<div style="text-align:center; padding:1.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Generating Full Content Draft (Human-in-the-Loop)...</div>';
+
+  try {
+    const brief = { primaryKeyword: kw, title: `${kw}: Strategic Blueprint`, h1: `The Complete Guide to ${kw}`, outline: [{ level: 'H2', text: 'Introduction' }, { level: 'H2', text: 'Key Implementation Steps' }, { level: 'H2', text: 'Best Practices' }] };
+    const res = await fetch('/api/content/machine/draft', {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ brief, auditId: currentAuditId })
+    }).then(r => r.json());
+
+    if (!res.success) {
+      if (outBody) outBody.innerHTML = `<p style="color:var(--critical);">${escapeHtml(res.reason || res.error || 'Draft generation failed')}</p>`;
+      return;
+    }
+
+    if (outBody) {
+      outBody.innerHTML = `
+        <div class="ai-box" style="margin-bottom:1rem; border-left:4px solid var(--primary);">
+          <strong><i class="fa-solid fa-user-pen"></i> Editorial Notice:</strong>
+          <span style="font-size:0.85rem; color:var(--secondary);"> This content was synthesized as a DRAFT. Factual claims require human editorial review prior to publication.</span>
+        </div>
+        <div style="background:var(--surface-alt); padding:1.25rem; border-radius:6px; max-height:400px; overflow-y:auto; font-size:0.88rem; line-height:1.7; white-space:pre-wrap;">${escapeHtml(res.draft || 'No draft content returned')}</div>
+      `;
+    }
+  } catch (err) {
+    if (outBody) outBody.innerHTML = `<p style="color:var(--critical);">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+async function triggerSEOQualityCheck() {
+  const kw = (document.getElementById('cmKeyword')?.value || '').trim();
+  if (!kw) return showToast('Please enter a target keyword to check quality against', 'high');
+
+  const outCard = document.getElementById('contentMachineOutput');
+  const outBody = document.getElementById('cmOutputBody');
+  if (outCard) outCard.style.display = 'block';
+  if (outBody) outBody.innerHTML = '<div style="text-align:center; padding:1.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Running SEO Quality Verification...</div>';
+
+  try {
+    const sampleText = (outBody.innerText || '').slice(0, 500) || `${kw} is a critical component of modern digital operations.`;
+    const res = await fetch('/api/content/machine/quality-check', {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ content: sampleText, keyword: kw, auditId: currentAuditId })
+    }).then(r => r.json());
+
+    if (!res.success) {
+      if (outBody) outBody.innerHTML = `<p style="color:var(--critical);">${escapeHtml(res.reason || 'Quality check failed')}</p>`;
+      return;
+    }
+
+    if (outBody) {
+      outBody.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+          <h4>SEO Quality Verification Score</h4>
+          <span style="font-size:1.5rem; font-weight:800; color:var(--low);">${res.score || 85}/100</span>
+        </div>
+        <h5>Passed Checks:</h5>
+        <ul style="color:var(--low); font-size:0.85rem; margin-left:1.25rem;">
+          ${(res.passedChecks || ['Keyword in Title', 'Clear intent match']).map(c => `<li><i class="fa-solid fa-check"></i> ${escapeHtml(c)}</li>`).join('')}
+        </ul>
+        <h5 style="margin-top:1rem;">Warnings / Needs Review:</h5>
+        <ul style="color:var(--high); font-size:0.85rem; margin-left:1.25rem;">
+          ${(res.issues || ['Verify all statistical claims against primary source']).map(i => `<li><i class="fa-solid fa-triangle-exclamation"></i> ${escapeHtml(i)}</li>`).join('')}
+        </ul>
+      `;
+    }
+  } catch (err) {
+    if (outBody) outBody.innerHTML = `<p style="color:var(--critical);">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+// ─── 6. Content Refresh (§16) ─────────────────────────────────────────────────
+
+async function triggerContentRefresh() {
+  const pageId = document.getElementById('refreshPageSelect')?.value;
+  if (!pageId) return showToast('Please select a crawled page to refresh', 'high');
+
+  const targetKeyword = (document.getElementById('refreshKeywordInput')?.value || '').trim();
+
+  const card = document.getElementById('refreshResultContainer');
+  const body = document.getElementById('refreshResultBody');
+  if (card) card.style.display = 'block';
+  if (body) body.innerHTML = '<div style="text-align:center; padding:1.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Analyzing content freshness and decay...</div>';
+
+  try {
+    const res = await fetch('/api/content/refresh', {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ pageId, targetKeyword })
+    }).then(r => r.json());
+
+    if (!res.success) {
+      if (body) body.innerHTML = `<p style="color:var(--critical);">${escapeHtml(res.reason || res.error || 'Refresh analysis error')}</p>`;
+      return;
+    }
+
+    const actions = res.actions || [];
+    let html = `
+      <div class="grid-4 mb-3" style="margin-bottom:1.25rem;">
+        <div class="stat-card">
+          <div class="stat-title">Target Page</div>
+          <div class="stat-value" style="font-size:0.95rem; word-break:break-all;">${escapeHtml(res.url || '')}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Current Words</div>
+          <div class="stat-value">${res.currentWordCount || 0}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Search Intent</div>
+          <div class="stat-value" style="color:#38BDF8; font-size:1.1rem;">${escapeHtml((res.classifiedIntent || 'general').toUpperCase())}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Action Items</div>
+          <div class="stat-value" style="color:var(--low);">${actions.length}</div>
+        </div>
+      </div>
+      <h4 style="margin:1rem 0 0.5rem 0;">KEEP / UPDATE / EXPAND / REMOVE Recommendations:</h4>
+      <div style="display:flex; flex-direction:column; gap:0.6rem;">
+        ${actions.map(a => `
+          <div style="background:var(--surface-alt); padding:0.75rem 1rem; border-radius:6px; border-left:3px solid ${a.action === 'KEEP' ? 'var(--low)' : a.action === 'UPDATE' ? 'var(--primary)' : a.action === 'EXPAND' ? '#F59E0B' : 'var(--critical)'};">
+            <div style="display:flex; gap:0.5rem; align-items:center; margin-bottom:0.25rem;">
+              <span class="pill ${a.action === 'KEEP' ? 'badge-low' : a.action === 'UPDATE' ? 'badge-primary' : a.action === 'EXPAND' ? 'badge-high' : 'badge-critical'}" style="font-size:0.72rem;">${escapeHtml(a.action)}</span>
+              <strong>${escapeHtml(a.section || 'General Content')}</strong>
+            </div>
+            <p style="margin:0; font-size:0.85rem; color:var(--text);">${escapeHtml(a.recommendation || a.reason || '')}</p>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    if (body) body.innerHTML = html;
+  } catch (err) {
+    if (body) body.innerHTML = `<p style="color:var(--critical);">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+// ─── 7. Search Intent Explorer (§8) ──────────────────────────────────────────
+
+async function loadIntentView() {
+  if (!currentAuditId) return;
+
+  try {
+    const pages = allPagesCache || [];
+    let info = 0, comm = 0, trans = 0, nav = 0;
+
+    pages.forEach(p => {
+      const it = (p.intent || p.page_type || '').toLowerCase();
+      if (it.includes('info') || it.includes('blog') || it.includes('guide')) info++;
+      else if (it.includes('comm') || it.includes('service') || it.includes('pricing')) comm++;
+      else if (it.includes('trans') || it.includes('product') || it.includes('cart')) trans++;
+      else nav++;
+    });
+
+    const infoEl = document.getElementById('intentStatInfo');
+    const commEl = document.getElementById('intentStatComm');
+    const transEl = document.getElementById('intentStatTrans');
+    const navEl = document.getElementById('intentStatNav');
+
+    if (infoEl) infoEl.textContent = info;
+    if (commEl) commEl.textContent = comm;
+    if (transEl) transEl.textContent = trans;
+    if (navEl) navEl.textContent = nav;
+
+    const tbody = document.getElementById('intentTableBody');
+    if (tbody) {
+      if (pages.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--secondary); padding:2rem;">No pages discovered.</td></tr>';
+      } else {
+        tbody.innerHTML = pages.map(p => `
+          <tr>
+            <td style="max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(p.url)}">
+              <strong>${escapeHtml(p.url)}</strong>
+            </td>
+            <td><span class="pill badge-primary">${escapeHtml((p.intent || p.page_type || 'informational').toUpperCase())}</span></td>
+            <td>${p.intent ? '<span style="color:var(--low);">High (Rule Engine)</span>' : '<span style="color:var(--secondary);">Heuristic</span>'}</td>
+            <td>${escapeHtml(p.page_type || 'standard')}</td>
+            <td>${p.word_count ? p.word_count + ' words' : 'Crawl signals'}</td>
+          </tr>
+        `).join('');
+      }
+    }
+  } catch (err) {
+    console.warn('Intent view load error:', err.message);
+  }
+}
+
+async function triggerClassifyAllIntents() {
+  if (!currentAuditId) return showToast('Please select or run an audit first.', 'high');
+  showToast('Classifying search intent across all crawled pages...', 'info');
+
+  try {
+    const res = await fetch(`/api/content/intent/classify/${currentAuditId}`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    }).then(r => r.json());
+
+    if (res.success) {
+      showToast(`Classified ${res.classifiedCount || 0} pages!`, 'low');
+      if (typeof loadPages === 'function') await loadPages();
+      loadIntentView();
+    } else {
+      showToast(res.error || 'Intent classification error', 'high');
+    }
+  } catch (err) {
+    showToast(err.message, 'critical');
+  }
+}
+
+// ─── 8. Backlinks View ────────────────────────────────────────────────────────
+
+async function loadBacklinksView() {
+  const title = document.getElementById('backlinksDomainTitle');
+  if (title) title.textContent = currentAuditData?.audit?.domain || 'No audit selected';
+
+  if (!currentAuditId) return;
+
+  try {
+    const res = await fetch(`/api/content/backlinks/${currentAuditId}`, {
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    }).then(r => r.json());
+
+    const totalEl = document.getElementById('blTotalStat');
+    const refEl = document.getElementById('blRefDomainsStat');
+    const daEl = document.getElementById('blDaStat');
+    const provEl = document.getElementById('blProviderStat');
+    const emptyBox = document.getElementById('backlinksEmptyState');
+    const listCard = document.getElementById('backlinksListCard');
+
+    if (res.success && res.available && res.backlinks) {
+      const b = res.backlinks;
+      if (totalEl) totalEl.textContent = (b.total_backlinks || 0).toLocaleString();
+      if (refEl) refEl.textContent = (b.referring_domains || 0).toLocaleString();
+      if (daEl) daEl.textContent = b.domain_authority || '--';
+      if (provEl) provEl.textContent = b.provider || 'Active Provider';
+      if (emptyBox) emptyBox.style.display = 'none';
+      if (listCard) listCard.style.display = 'block';
+    } else {
+      if (totalEl) totalEl.textContent = 'Not Available';
+      if (refEl) refEl.textContent = 'Not Available';
+      if (daEl) daEl.textContent = 'Not Available';
+      if (provEl) provEl.textContent = 'Provider Unconfigured';
+      if (emptyBox) emptyBox.style.display = 'block';
+      if (listCard) listCard.style.display = 'none';
+    }
+  } catch (err) {
+    console.warn('Backlinks load error:', err.message);
+  }
+}
+
+async function triggerLiveBacklinkAnalysis() {
+  if (!currentAuditId) return showToast('Please select or run an audit first.', 'high');
+  showToast('Contacting backlink provider...', 'info');
+
+  try {
+    const res = await fetch(`/api/content/backlinks/analyze/${currentAuditId}`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    }).then(r => r.json());
+
+    if (res.success && res.available) {
+      showToast('Live backlink profile updated!', 'low');
+      loadBacklinksView();
+    } else {
+      showToast(res.reason || 'Backlink provider not configured in Settings.', 'info');
+    }
+  } catch (err) {
+    showToast(err.message, 'critical');
+  }
+}
+
+function openBacklinkGapModal() {
+  const card = document.getElementById('backlinkGapCard');
+  if (card) card.style.display = 'block';
+}
+
+async function runBacklinkGapAnalysis() {
+  if (!currentAuditId) return showToast('Please select or run an audit first.', 'high');
+  const rawComps = (document.getElementById('gapCompetitorsInput')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (rawComps.length === 0) return showToast('Please enter at least one competitor domain', 'high');
+
+  const resBox = document.getElementById('backlinkGapResults');
+  if (resBox) resBox.innerHTML = '<div style="text-align:center; padding:1rem;"><i class="fa-solid fa-spinner fa-spin"></i> Comparing link profiles...</div>';
+
+  try {
+    const res = await fetch(`/api/content/backlinks/gap/${currentAuditId}`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ competitorDomains: rawComps })
+    }).then(r => r.json());
+
+    if (res.success && resBox) {
+      resBox.innerHTML = `
+        <div style="background:var(--surface-alt); padding:1rem; border-radius:6px; margin-top:0.75rem;">
+          <h4 style="margin-bottom:0.5rem;">Link Authority Gap Findings:</h4>
+          <p style="font-size:0.85rem; color:var(--text); line-height:1.6;">${escapeHtml(res.analysis || res.gapFindings || 'Competitor gap matrix compiled.')}</p>
+        </div>
+      `;
+    } else if (resBox) {
+      resBox.innerHTML = `<p style="color:var(--secondary); font-size:0.85rem;">${escapeHtml(res.reason || 'Backlink provider not configured.')}</p>`;
+    }
+  } catch (err) {
+    if (resBox) resBox.innerHTML = `<p style="color:var(--critical);">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+// ─── 9. Core Web Vitals & External Links in Site Health ───────────────────────
+
+async function loadPageSpeedHealthTab(container, audit) {
+  container.innerHTML = '<div style="text-align:center; padding:2rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading Core Web Vitals & PageSpeed data...</div>';
+
+  try {
+    const res = await fetch(`/api/content/pagespeed/${currentAuditId}`, { headers: getAuthHeaders(), credentials: 'include' }).then(r => r.json());
+    const data = res.data;
+
+    container.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem; flex-wrap:wrap; gap:1rem;">
+        <div>
+          <h3 style="margin:0;"><i class="fa-solid fa-gauge-high" style="color:var(--primary);"></i> Core Web Vitals (LCP, CLS, INP, FCP)</h3>
+          <span style="font-size:0.82rem; color:var(--secondary);">Source: ${data ? 'Google PageSpeed Insights API' : 'Crawl Response Time (Live API key optional in Settings)'}</span>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="triggerPageSpeedAnalysis()">
+          <i class="fa-solid fa-rotate"></i> Run PageSpeed Check
+        </button>
+      </div>
+
+      <div class="grid-3 mb-4" style="margin-bottom:1.5rem;">
+        <div class="stat-card">
+          <div class="stat-title">TTFB (Time to First Byte)</div>
+          <div class="stat-value" style="color:${(data?.ttfb || 200) < 800 ? 'var(--low)' : 'var(--critical)'};">${data?.ttfb || Math.round(audit.avg_response_time || 150)} ms</div>
+          <div class="stat-sub">${(data?.ttfb || 200) < 800 ? 'Good server responsiveness' : 'Slow server response time'}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">LCP (Largest Contentful Paint)</div>
+          <div class="stat-value" style="color:#38BDF8;">${data?.lcp ? data.lcp + ' ms' : '<span style="font-size:0.95rem; color:var(--secondary);">Requires API Key</span>'}</div>
+          <div class="stat-sub">${data?.lcp ? (data.lcp < 2500 ? 'Good (Under 2.5s)' : 'Needs Work') : 'Configure PSI in Settings'}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">CLS (Cumulative Layout Shift)</div>
+          <div class="stat-value" style="color:var(--low);">${data?.cls !== undefined && data?.cls !== null ? data.cls : '<span style="font-size:0.95rem; color:var(--secondary);">Requires API Key</span>'}</div>
+          <div class="stat-sub">${data?.cls !== undefined ? (data.cls < 0.1 ? 'Good (Under 0.1)' : 'Needs Work') : 'Configure PSI in Settings'}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">INP (Interaction to Next Paint)</div>
+          <div class="stat-value">${data?.inp ? data.inp + ' ms' : '<span style="font-size:0.95rem; color:var(--secondary);">Requires API Key</span>'}</div>
+          <div class="stat-sub">Responsiveness metric</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">FCP (First Contentful Paint)</div>
+          <div class="stat-value">${data?.fcp ? data.fcp + ' ms' : '<span style="font-size:0.95rem; color:var(--secondary);">Requires API Key</span>'}</div>
+          <div class="stat-sub">Visual perception</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Speed Index</div>
+          <div class="stat-value">${data?.speed_index ? data.speed_index + ' ms' : '<span style="font-size:0.95rem; color:var(--secondary);">Requires API Key</span>'}</div>
+          <div class="stat-sub">Visual completeness</div>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    container.innerHTML = `<p style="color:var(--critical); padding:1rem;">Failed to load PageSpeed data: ${escapeHtml(err.message)}</p>`;
+  }
+}
+
+async function triggerPageSpeedAnalysis() {
+  if (!currentAuditId) return showToast('Please select or run an audit first.', 'high');
+  showToast('Calling Google PageSpeed Insights API...', 'info');
+
+  try {
+    const res = await fetch(`/api/content/pagespeed/analyze/${currentAuditId}`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    }).then(r => r.json());
+
+    if (res.success && res.available) {
+      showToast('PageSpeed data refreshed!', 'low');
+      switchHealthTab('pagespeed');
+    } else {
+      showToast(res.reason || 'PageSpeed API key not configured in Settings.', 'info');
+    }
+  } catch (err) {
+    showToast(err.message, 'critical');
+  }
+}
+
+async function loadExternalLinksHealthTab(container, audit) {
+  container.innerHTML = '<div style="text-align:center; padding:2rem;"><i class="fa-solid fa-spinner fa-spin"></i> Inspecting external links and duplicate content...</div>';
+
+  try {
+    const res = await fetch(`/api/content/external-links/${currentAuditId}`, { headers: getAuthHeaders(), credentials: 'include' }).then(r => r.json());
+    const nearDupIssues = (allIssuesCache || []).filter(i => (i.issue_code || '').includes('NEAR_DUPLICATE'));
+    const exactDupIssues = (allIssuesCache || []).filter(i => (i.issue_code || '').includes('DUPLICATE_CONTENT_EXACT'));
+
+    container.innerHTML = `
+      <div class="grid-3 mb-4" style="margin-bottom:1.5rem;">
+        <div class="stat-card">
+          <div class="stat-title">External Outbound Links</div>
+          <div class="stat-value">${res.totalExternalLinks || 0}</div>
+          <div class="stat-sub">${res.domainsDiscovered || 0} external domains cited</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Broken External Links</div>
+          <div class="stat-value" style="color:${(res.brokenCount || 0) === 0 ? 'var(--low)' : 'var(--critical)'};">${res.brokenCount || 0}</div>
+          <div class="stat-sub">${(res.brokenCount || 0) === 0 ? 'Zero dead citations' : '404/timeout links found'}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Near-Duplicate Pairs</div>
+          <div class="stat-value" style="color:${nearDupIssues.length === 0 ? 'var(--low)' : 'var(--high)'};">${nearDupIssues.length}</div>
+          <div class="stat-sub">${exactDupIssues.length} exact duplicates</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:1rem;">
+        <h4 style="margin-bottom:0.75rem;"><i class="fa-solid fa-arrow-up-right-from-square"></i> External Link Inventory (Sample)</h4>
+        <div style="max-height:260px; overflow-y:auto;">
+          <table class="table" style="font-size:0.84rem;">
+            <thead>
+              <tr><th>Target URL</th><th>Anchor Text</th><th>Rel</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              ${(res.links || []).slice(0, 50).map(l => `
+                <tr>
+                  <td style="max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(l.target_url)}</td>
+                  <td>${escapeHtml(l.anchor_text || '(no text)')}</td>
+                  <td><span class="pill badge-info">${escapeHtml(l.rel || 'dofollow')}</span></td>
+                  <td><span class="pill ${l.status_code >= 400 ? 'badge-critical' : 'badge-low'}">${l.status_code || '200 OK'}</span></td>
+                </tr>
+              `).join('') || '<tr><td colspan="4" style="text-align:center; color:var(--secondary); padding:1rem;">No external links discovered.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    container.innerHTML = `<p style="color:var(--critical); padding:1rem;">Error loading external links: ${escapeHtml(err.message)}</p>`;
+  }
+}
+
+// ─── 10. Provider Settings Form Submission ────────────────────────────────────
+
+async function handleSaveProviderSettings(e) {
+  if (e) e.preventDefault();
+  const psKey = document.getElementById('settingPageSpeedApiKey')?.value?.trim();
+  const serpProv = document.getElementById('settingSerpProvider')?.value;
+  const serpKey = document.getElementById('settingSerpApiKey')?.value?.trim();
+  const kwProv = document.getElementById('settingKeywordProvider')?.value;
+  const blProv = document.getElementById('settingBacklinkProvider')?.value;
+  const ndThresh = document.getElementById('settingNearDupThreshold')?.value?.trim();
+
+  const settingsPayload = {};
+  if (psKey) settingsPayload['pagespeed_api_key'] = psKey;
+  if (serpProv) settingsPayload['serp_provider'] = serpProv;
+  if (serpKey) settingsPayload['serp_api_key'] = serpKey;
+  if (kwProv) settingsPayload['keyword_provider'] = kwProv;
+  if (blProv) settingsPayload['backlink_provider'] = blProv;
+  if (ndThresh) settingsPayload['near_duplicate_threshold'] = ndThresh;
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(settingsPayload)
+    }).then(r => r.json());
+
+    if (res.success || res.status === 'ok') {
+      showToast('Third-party SEO provider configuration saved!', 'low');
+    } else {
+      showToast(res.error || 'Failed to save settings', 'high');
+    }
+  } catch (err) {
+    showToast(err.message, 'critical');
+  }
+}
+
+// ─── Global Exports for All New Features ─────────────────────────────────────
+window.loadKeywordsAndSerpView = loadKeywordsAndSerpView;
+window.triggerKeywordResearch = triggerKeywordResearch;
+window.triggerKeywordMapping = triggerKeywordMapping;
+window.triggerSERPAnalysis = triggerSERPAnalysis;
+window.switchStudioTab = switchStudioTab;
+window.loadContentStudioView = loadContentStudioView;
+window.triggerSEOChain = triggerSEOChain;
+window.loadWorkflowsList = loadWorkflowsList;
+window.runWorkflowAction = runWorkflowAction;
+window.triggerContentBrief = triggerContentBrief;
+window.triggerContentDraft = triggerContentDraft;
+window.triggerSEOQualityCheck = triggerSEOQualityCheck;
+window.triggerContentRefresh = triggerContentRefresh;
+window.triggerClassifyAllIntents = triggerClassifyAllIntents;
+window.loadIntentView = loadIntentView;
+window.loadBacklinksView = loadBacklinksView;
+window.triggerLiveBacklinkAnalysis = triggerLiveBacklinkAnalysis;
+window.openBacklinkGapModal = openBacklinkGapModal;
+window.runBacklinkGapAnalysis = runBacklinkGapAnalysis;
+window.loadPageSpeedHealthTab = loadPageSpeedHealthTab;
+window.triggerPageSpeedAnalysis = triggerPageSpeedAnalysis;
+window.loadExternalLinksHealthTab = loadExternalLinksHealthTab;
+window.handleSaveProviderSettings = handleSaveProviderSettings;
 

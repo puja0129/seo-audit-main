@@ -968,6 +968,143 @@ async function generatePDFReport(auditId) {
     // page footer handled in finalize loop
 
     // =====================================================================
+    // ADVANCED SEO INTELLIGENCE & PERFORMANCE (CWV)
+    // =====================================================================
+    doc.addPage({ margin: 0, size: 'A4' }); pageNum++;
+    pageHeader(doc, domain, 'Advanced Intelligence');
+    doc.y = 42;
+    doc.fillColor(C.navy).fontSize(18).font('Helvetica-Bold').text('Advanced SEO Intelligence & Core Web Vitals', MARGIN, doc.y);
+    doc.moveDown(0.2);
+    doc.rect(MARGIN, doc.y, CONT_W, 2).fill(C.sky);
+    doc.moveDown(0.5);
+
+    // Retrieve supplementary data
+    var perfData = null;
+    try { perfData = db.prepare('SELECT * FROM performance_results WHERE audit_id = ? LIMIT 1').get(auditId); } catch (e) {}
+    var kwData = [];
+    try { kwData = db.prepare('SELECT * FROM audit_keywords WHERE audit_id = ? LIMIT 6').all(auditId); } catch (e) {}
+    var serpData = [];
+    try { serpData = db.prepare('SELECT * FROM serp_results WHERE audit_id = ? LIMIT 3').all(auditId); } catch (e) {}
+    var blData = null;
+    try { blData = db.prepare('SELECT * FROM backlinks WHERE audit_id = ? LIMIT 1').get(auditId); } catch (e) {}
+    var extLinks = [];
+    try { extLinks = db.prepare("SELECT * FROM page_links WHERE audit_id = ? AND link_type = 'external' LIMIT 200").all(auditId); } catch (e) {}
+    var nearDupIssues = issues.filter(function(i) { return (i.issue_code || '').includes('NEAR_DUPLICATE'); });
+    var exactDupIssues = issues.filter(function(i) { return (i.issue_code || '').includes('DUPLICATE_CONTENT_EXACT'); });
+
+    // Intent counts
+    var intentCounts = { informational: 0, commercial: 0, transactional: 0, navigational: 0, unclassified: 0 };
+    pages.forEach(function(p) {
+      var it = (p.intent || p.page_type || '').toLowerCase();
+      if (it.includes('info') || it.includes('blog') || it.includes('article')) intentCounts.informational++;
+      else if (it.includes('trans') || it.includes('product') || it.includes('cart')) intentCounts.transactional++;
+      else if (it.includes('comm') || it.includes('pricing') || it.includes('service')) intentCounts.commercial++;
+      else if (it.includes('nav') || it.includes('home') || it.includes('contact')) intentCounts.navigational++;
+      else intentCounts.unclassified++;
+    });
+
+    var cardY = doc.y;
+    var colW = (CONT_W - 12) / 2;
+
+    // Card 1: Core Web Vitals & Performance
+    doc.roundedRect(MARGIN, cardY, colW, 140, 6).fill(C.veryLight);
+    doc.rect(MARGIN, cardY, colW, 3).fill(C.blue);
+    doc.fillColor(C.navy).fontSize(11).font('Helvetica-Bold').text('Core Web Vitals & Speed', MARGIN + 10, cardY + 10);
+    doc.fillColor(C.gray).fontSize(7.5).font('Helvetica').text(perfData ? 'Source: Google PageSpeed API' : 'Source: Crawl TTFB measurement', MARGIN + 10, cardY + 24);
+
+    var lcpText = perfData && perfData.lcp ? perfData.lcp + ' ms' : 'Estimated via TTFB';
+    var clsText = perfData && perfData.cls ? String(perfData.cls) : 'Estimated';
+    var fcpText = perfData && perfData.fcp ? perfData.fcp + ' ms' : 'Estimated';
+    var ttfbText = perfData && perfData.ttfb ? perfData.ttfb + ' ms' : (Math.round(avgResp) + ' ms (crawl)');
+
+    var metricsList = [
+      { label: 'TTFB (Time to First Byte)', val: ttfbText },
+      { label: 'LCP (Largest Contentful Paint)', val: lcpText },
+      { label: 'CLS (Cumulative Layout Shift)', val: clsText },
+      { label: 'FCP (First Contentful Paint)', val: fcpText },
+      { label: 'PageSpeed Provider Status', val: perfData ? 'Active / Analyzed' : 'Provider not configured' }
+    ];
+    metricsList.forEach(function(m, idx) {
+      doc.fillColor(C.textMid).fontSize(8).font('Helvetica').text(m.label + ':', MARGIN + 10, cardY + 40 + idx * 18);
+      doc.fillColor(C.navy).fontSize(8).font('Helvetica-Bold').text(m.val, MARGIN + colW - 120, cardY + 40 + idx * 18, { width: 110, align: 'right' });
+    });
+
+    // Card 2: Search Intent Distribution
+    doc.roundedRect(MARGIN + colW + 12, cardY, colW, 140, 6).fill(C.veryLight);
+    doc.rect(MARGIN + colW + 12, cardY, colW, 3).fill(C.sky);
+    doc.fillColor(C.navy).fontSize(11).font('Helvetica-Bold').text('Search Intent Breakdown', MARGIN + colW + 22, cardY + 10);
+    doc.fillColor(C.gray).fontSize(7.5).font('Helvetica').text('Automated heuristic & page-type classification', MARGIN + colW + 22, cardY + 24);
+
+    var intentsList = [
+      { label: 'Informational (Blogs, Guides)', val: intentCounts.informational + ' pages' },
+      { label: 'Transactional (Store, Products)', val: intentCounts.transactional + ' pages' },
+      { label: 'Commercial (Services, Pricing)', val: intentCounts.commercial + ' pages' },
+      { label: 'Navigational (Home, About)', val: intentCounts.navigational + ' pages' },
+      { label: 'Intent Mismatches Detected', val: (issues.filter(function(i){ return (i.issue_code||'').includes('INTENT'); }).length) + ' issues' }
+    ];
+    intentsList.forEach(function(it, idx) {
+      doc.fillColor(C.textMid).fontSize(8).font('Helvetica').text(it.label + ':', MARGIN + colW + 22, cardY + 40 + idx * 18);
+      doc.fillColor(C.navy).fontSize(8).font('Helvetica-Bold').text(it.val, MARGIN + CONT_W - 90, cardY + 40 + idx * 18, { width: 80, align: 'right' });
+    });
+
+    // Card 3 & 4 row
+    var cardY2 = cardY + 150;
+
+    // Card 3: Keywords & SERP
+    doc.roundedRect(MARGIN, cardY2, colW, 140, 6).fill(C.veryLight);
+    doc.rect(MARGIN, cardY2, colW, 3).fill(C.amber);
+    doc.fillColor(C.navy).fontSize(11).font('Helvetica-Bold').text('Keyword Targets & SERP', MARGIN + 10, cardY2 + 10);
+    doc.fillColor(C.gray).fontSize(7.5).font('Helvetica').text('Tracked keywords & SERP feature coverage', MARGIN + 10, cardY2 + 24);
+
+    if (kwData.length > 0) {
+      kwData.slice(0, 4).forEach(function(k, idx) {
+        doc.fillColor(C.navy).fontSize(8).font('Helvetica-Bold').text(trunc(k.keyword, 26), MARGIN + 10, cardY2 + 42 + idx * 22);
+        doc.fillColor(C.textMid).fontSize(7.5).font('Helvetica').text('Intent: ' + (k.search_intent || 'mixed') + ' | ' + (k.volume ? 'Vol: ' + k.volume : 'Vol: Estimate'), MARGIN + 10, cardY2 + 53 + idx * 22);
+      });
+    } else {
+      var rawKws = audit.target_keywords ? audit.target_keywords.split(/[,;\n]+/).map(function(s){return s.trim();}).filter(Boolean) : [];
+      if (rawKws.length > 0) {
+        rawKws.slice(0, 4).forEach(function(rk, idx) {
+          doc.fillColor(C.navy).fontSize(8).font('Helvetica-Bold').text(trunc(rk, 35), MARGIN + 10, cardY2 + 42 + idx * 22);
+          doc.fillColor(C.gray).fontSize(7.5).font('Helvetica').text('Target keyword from audit configuration', MARGIN + 10, cardY2 + 53 + idx * 22);
+        });
+      } else {
+        doc.fillColor(C.gray).fontSize(8.5).font('Helvetica').text('No keywords researched yet.\nRun Keyword Research via Content menu.', MARGIN + 10, cardY2 + 50);
+      }
+    }
+
+    // Card 4: Backlinks & External Links
+    doc.roundedRect(MARGIN + colW + 12, cardY2, colW, 140, 6).fill(C.veryLight);
+    doc.rect(MARGIN + colW + 12, cardY2, colW, 3).fill(C.green);
+    doc.fillColor(C.navy).fontSize(11).font('Helvetica-Bold').text('Backlinks & External Links', MARGIN + colW + 22, cardY2 + 10);
+    doc.fillColor(C.gray).fontSize(7.5).font('Helvetica').text('Authority and external citation signals', MARGIN + colW + 22, cardY2 + 24);
+
+    var blStatusText = blData ? (blData.total_backlinks || 0) + ' total (' + (blData.referring_domains || 0) + ' domains)' : 'Provider not configured';
+    var extBroken = issues.filter(function(i){ return (i.issue_code||'').includes('BROKEN_EXTERNAL'); }).length;
+
+    var linkSummary = [
+      { label: 'Backlink Authority Data', val: blStatusText },
+      { label: 'External Outbound Links', val: extLinks.length + ' discovered' },
+      { label: 'Broken External Links', val: extBroken + ' detected' },
+      { label: 'Near-Duplicate Content Pairs', val: nearDupIssues.length + ' flagged' },
+      { label: 'Exact Duplicate Pages', val: exactDupIssues.length + ' detected' }
+    ];
+    linkSummary.forEach(function(ls, idx) {
+      doc.fillColor(C.textMid).fontSize(8).font('Helvetica').text(ls.label + ':', MARGIN + colW + 22, cardY2 + 40 + idx * 18);
+      doc.fillColor(C.navy).fontSize(8).font('Helvetica-Bold').text(ls.val, MARGIN + CONT_W - 100, cardY2 + 40 + idx * 18, { width: 90, align: 'right' });
+    });
+
+    // Content Refresh / Human Review Note Box
+    var noteY = cardY2 + 150;
+    doc.roundedRect(MARGIN, noteY, CONT_W, 50, 6).fill(C.white);
+    doc.rect(MARGIN, noteY, 4, 50).fill(C.blue);
+    doc.fillColor(C.navy).fontSize(9.5).font('Helvetica-Bold').text('Continuous Optimization & Quality Assurance', MARGIN + 12, noteY + 8);
+    doc.fillColor(C.textMid).fontSize(8).font('Helvetica').text(
+      'All AI-generated content recommendations, title updates, and content briefs are produced as drafts and flagged for human editorial verification before publishing. No external metrics are fabricated without active provider credentials.',
+      MARGIN + 12, noteY + 22, { width: CONT_W - 24 }
+    );
+
+    // =====================================================================
     // FINAL PAGE — SEO HEALTH SUMMARY
     // =====================================================================
     doc.addPage({ margin: 0, size: 'A4' }); pageNum++;
@@ -1186,6 +1323,189 @@ async function generateExcelReport(auditId) {
   images.forEach(function(img) {
     wsImages.addRow({ src: img.src, alt: img.alt || 'MISSING ALT', format: img.format, lazy: img.has_lazy ? 'Yes' : 'No' });
   });
+
+  // ── Search Intent Worksheet ───────────────────────────────────────────────
+  const wsIntent = workbook.addWorksheet('Search Intent');
+  wsIntent.columns = [
+    { header: 'Page URL',       key: 'url',        width: 45 },
+    { header: 'Primary Intent', key: 'intent',     width: 18 },
+    { header: 'Confidence',     key: 'confidence', width: 14 },
+    { header: 'Page Type',      key: 'type',       width: 16 },
+    { header: 'Status Code',    key: 'status',     width: 12 },
+  ];
+  pages.forEach(function(p) {
+    wsIntent.addRow({
+      url: p.url,
+      intent: (p.intent || p.page_type || 'unclassified').toUpperCase(),
+      confidence: p.intent ? 'Evaluated' : 'Heuristic',
+      type: p.page_type || 'general',
+      status: p.http_status
+    });
+  });
+
+  // ── Keyword Research Worksheet ────────────────────────────────────────────
+  const wsKeywords = workbook.addWorksheet('Keywords');
+  wsKeywords.columns = [
+    { header: 'Keyword',        key: 'kw',     width: 30 },
+    { header: 'Type',           key: 'type',   width: 15 },
+    { header: 'Search Intent',  key: 'intent', width: 18 },
+    { header: 'Est. Volume',    key: 'vol',    width: 14 },
+    { header: 'Difficulty(KD)', key: 'kd',     width: 14 },
+    { header: 'CPC (USD)',      key: 'cpc',    width: 12 },
+    { header: 'Target Page',    key: 'target', width: 45 },
+    { header: 'Data Source',    key: 'source', width: 20 },
+  ];
+  let dbKeywords = [];
+  try { dbKeywords = db.prepare('SELECT * FROM audit_keywords WHERE audit_id = ?').all(auditId); } catch (e) {}
+  if (dbKeywords.length > 0) {
+    dbKeywords.forEach(function(k) {
+      wsKeywords.addRow({
+        kw: k.keyword, type: k.keyword_type || 'primary', intent: k.search_intent || 'mixed',
+        vol: k.volume || 'Estimate', kd: k.keyword_difficulty || 'Estimate', cpc: k.cpc || 'Estimate',
+        target: k.target_url || audit.url, source: k.provider || 'Heuristic / Config'
+      });
+    });
+  } else if (audit.target_keywords) {
+    const rawKws = audit.target_keywords.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+    rawKws.forEach(function(rk) {
+      wsKeywords.addRow({
+        kw: rk, type: 'audit_target', intent: 'Target', vol: 'Estimate', kd: 'Estimate', cpc: 'Estimate',
+        target: audit.url, source: 'Audit Target Keyword'
+      });
+    });
+  } else {
+    wsKeywords.addRow({
+      kw: 'No keyword research performed yet', type: 'N/A', intent: 'N/A', vol: 'N/A', kd: 'N/A', cpc: 'N/A',
+      target: 'N/A', source: 'Provider not configured / not run'
+    });
+  }
+
+  // ── SERP Analysis Worksheet ───────────────────────────────────────────────
+  const wsSerp = workbook.addWorksheet('SERP Analysis');
+  wsSerp.columns = [
+    { header: 'Query',             key: 'query',    width: 30 },
+    { header: 'Provider',          key: 'provider', width: 18 },
+    { header: 'Detected Features', key: 'features', width: 40 },
+    { header: 'Status',            key: 'status',   width: 25 },
+  ];
+  let dbSerp = [];
+  try { dbSerp = db.prepare('SELECT * FROM serp_results WHERE audit_id = ?').all(auditId); } catch (e) {}
+  if (dbSerp.length > 0) {
+    dbSerp.forEach(function(s) {
+      wsSerp.addRow({
+        query: s.query, provider: s.provider,
+        features: s.features_detected || 'Standard Organic',
+        status: 'Analyzed'
+      });
+    });
+  } else {
+    wsSerp.addRow({
+      query: audit.target_keywords || audit.domain,
+      provider: 'none',
+      features: 'None analyzed',
+      status: 'SERP provider not configured / not run'
+    });
+  }
+
+  // ── Backlinks Worksheet ───────────────────────────────────────────────────
+  const wsBacklinks = workbook.addWorksheet('Backlinks');
+  wsBacklinks.columns = [
+    { header: 'Metric', key: 'metric', width: 30 },
+    { header: 'Value',  key: 'value',  width: 35 },
+    { header: 'Status', key: 'status', width: 35 },
+  ];
+  let dbBacklinks = null;
+  try { dbBacklinks = db.prepare('SELECT * FROM backlinks WHERE audit_id = ? LIMIT 1').get(auditId); } catch (e) {}
+  if (dbBacklinks) {
+    wsBacklinks.addRows([
+      { metric: 'Total Backlinks', value: dbBacklinks.total_backlinks || 0, status: 'Active' },
+      { metric: 'Referring Domains', value: dbBacklinks.referring_domains || 0, status: 'Active' },
+      { metric: 'Domain Authority', value: dbBacklinks.domain_authority || 'N/A', status: 'Active' },
+      { metric: 'Data Provider', value: dbBacklinks.provider || 'Ahrefs/Moz/Semrush', status: 'Connected' }
+    ]);
+  } else {
+    wsBacklinks.addRows([
+      { metric: 'Total Backlinks', value: 'Not Available', status: 'Live backlink provider not configured' },
+      { metric: 'Referring Domains', value: 'Not Available', status: 'Live backlink provider not configured' },
+      { metric: 'Domain Authority', value: 'Not Available', status: 'Configure Ahrefs/Moz/Semrush in Admin' }
+    ]);
+  }
+
+  // ── Core Web Vitals Worksheet ─────────────────────────────────────────────
+  const wsCWV = workbook.addWorksheet('Core Web Vitals');
+  wsCWV.columns = [
+    { header: 'Metric',      key: 'metric', width: 35 },
+    { header: 'Value',       key: 'val',    width: 25 },
+    { header: 'Rating',      key: 'rating', width: 18 },
+    { header: 'Data Source', key: 'source', width: 30 },
+  ];
+  let dbPerf = null;
+  try { dbPerf = db.prepare('SELECT * FROM performance_results WHERE audit_id = ? LIMIT 1').get(auditId); } catch (e) {}
+  if (dbPerf) {
+    wsCWV.addRows([
+      { metric: 'LCP (Largest Contentful Paint)', val: (dbPerf.lcp || 'N/A') + ' ms', rating: dbPerf.lcp < 2500 ? 'Good' : 'Needs Work', source: 'Google PageSpeed API' },
+      { metric: 'CLS (Cumulative Layout Shift)', val: String(dbPerf.cls ?? 'N/A'), rating: dbPerf.cls < 0.1 ? 'Good' : 'Needs Work', source: 'Google PageSpeed API' },
+      { metric: 'INP (Interaction to Next Paint)', val: (dbPerf.inp || 'N/A') + ' ms', rating: dbPerf.inp < 200 ? 'Good' : 'Needs Work', source: 'Google PageSpeed API' },
+      { metric: 'FCP (First Contentful Paint)', val: (dbPerf.fcp || 'N/A') + ' ms', rating: dbPerf.fcp < 1800 ? 'Good' : 'Needs Work', source: 'Google PageSpeed API' },
+      { metric: 'TTFB (Time to First Byte)', val: (dbPerf.ttfb || 'N/A') + ' ms', rating: dbPerf.ttfb < 800 ? 'Good' : 'Needs Work', source: 'Google PageSpeed API' }
+    ]);
+  } else {
+    const avgTtfb = pages.length > 0 ? Math.round(pages.reduce((s, p) => s + (p.response_time || 0), 0) / pages.length) : 0;
+    wsCWV.addRows([
+      { metric: 'TTFB (Time to First Byte)', val: avgTtfb + ' ms', rating: avgTtfb < 800 ? 'Good' : 'Needs Work', source: 'Direct Crawl Measurement' },
+      { metric: 'LCP / CLS / INP / FCP', val: 'Not Available', rating: 'Provider not configured', source: 'Configure PageSpeed Insights API Key in Settings' }
+    ]);
+  }
+
+  // ── External Links Worksheet ──────────────────────────────────────────────
+  const wsExtLinks = workbook.addWorksheet('External Outbound Links');
+  wsExtLinks.columns = [
+    { header: 'Target URL',   key: 'url',      width: 45 },
+    { header: 'Anchor Text',  key: 'anchor',   width: 30 },
+    { header: 'Rel',          key: 'rel',      width: 20 },
+    { header: 'Status Code',  key: 'status',   width: 15 },
+  ];
+  let extLinksList = [];
+  try { extLinksList = db.prepare("SELECT * FROM page_links WHERE audit_id = ? AND link_type = 'external' LIMIT 200").all(auditId); } catch (e) {}
+  if (extLinksList.length > 0) {
+    extLinksList.forEach(function(el) {
+      wsExtLinks.addRow({ url: el.target_url, anchor: el.anchor_text, rel: el.rel || 'dofollow', status: el.status_code || 'OK' });
+    });
+  } else {
+    wsExtLinks.addRow({ url: 'No external links discovered', anchor: 'N/A', rel: 'N/A', status: 'N/A' });
+  }
+
+  // ── Near-Duplicate & Exact Duplicate Content Worksheet ────────────────────
+  const wsDuplicates = workbook.addWorksheet('Content Duplication');
+  wsDuplicates.columns = [
+    { header: 'Severity',       key: 'severity', width: 14 },
+    { header: 'Type',           key: 'type',     width: 25 },
+    { header: 'Title',          key: 'title',    width: 35 },
+    { header: 'Description',    key: 'desc',     width: 45 },
+    { header: 'Recommendation', key: 'rec',      width: 45 },
+  ];
+  const dupIssues = issues.filter(function(i) {
+    return (i.issue_code || '').includes('DUPLICATE') || (i.issue_code || '').includes('CANNIBALIZATION');
+  });
+  if (dupIssues.length > 0) {
+    dupIssues.forEach(function(di) {
+      wsDuplicates.addRow({
+        severity: (di.severity || '').toUpperCase(),
+        type: di.issue_code,
+        title: di.title,
+        desc: di.description,
+        rec: di.recommendation
+      });
+    });
+  } else {
+    wsDuplicates.addRow({
+      severity: 'LOW',
+      type: 'CLEAN',
+      title: 'No severe duplicate or near-duplicate content issues detected',
+      desc: 'All analyzed pages have distinct content structures above threshold.',
+      rec: 'Maintain unique content for every published URL.'
+    });
+  }
 
   const filename = 'seo_audit_' + audit.domain + '_' + Date.now() + '.xlsx';
   const filePath = path.join(STORAGE_REPORTS, filename);

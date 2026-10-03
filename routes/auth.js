@@ -79,8 +79,8 @@ router.post('/register', (req, res) => {
 
 router.post('/login', (req, res) => {
   try {
-    // Accept both old field name (email) and new (usernameOrEmail) for backward compat
-    const usernameOrEmail = req.body.usernameOrEmail || req.body.email || '';
+    // Accept usernameOrEmail, email, username, or identifier for backward compatibility
+    const usernameOrEmail = req.body.usernameOrEmail || req.body.email || req.body.username || req.body.identifier || '';
     const { password } = req.body;
 
     if (!usernameOrEmail || !password) {

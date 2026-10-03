@@ -22,6 +22,8 @@ const { runBacklinkAnalysis, analyzeBacklinkGap, getBacklinkSummary } = require(
 const { runPageSpeedAnalysis, getPageSpeedSummary } = require('../services/pageSpeedService');
 const { runExternalLinkAnalysis, getExternalLinkSummary } = require('../services/externalLinkService');
 const { classifyAuditPageIntents, classifyPageIntent } = require('../services/intentService');
+const { runSEOChain } = require('../services/seoChainService');
+const { listWorkflows, runWorkflow } = require('../services/promptLibraryService');
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
 
@@ -329,6 +331,57 @@ router.post('/machine/quality-check', requireAuth, async (req, res) => {
 
     const result = await runSEOQualityCheck(content, keyword, auditId);
     res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// THE SEO CHAIN (§19)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// POST /api/content/chain/run — Execute 13-step SEO chain
+router.post('/chain/run', requireAuth, async (req, res) => {
+  try {
+    const { keyword, targetUrl, auditId, competitors, includeDraft } = req.body;
+    if (!keyword) return res.status(400).json({ error: 'Keyword is required' });
+
+    if (auditId) {
+      const access = checkAuditAccess(auditId, req.user);
+      if (!access.allowed) return res.status(access.status).json({ error: access.error });
+    }
+
+    const result = await runSEOChain({ keyword, targetUrl, auditId, competitors: competitors || [], includeDraft });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROMPT LIBRARY & WORKFLOW SELECTOR (§29)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// GET /api/content/workflows — List all 12 available workflows
+router.get('/workflows', requireAuth, (req, res) => {
+  try {
+    res.json({ success: true, workflows: listWorkflows() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/content/workflows/run/:auditId — Run selected workflow for an audit
+router.post('/workflows/run/:auditId', requireAuth, async (req, res) => {
+  try {
+    const { workflowId, options } = req.body;
+    if (!workflowId) return res.status(400).json({ error: 'workflowId is required' });
+
+    const access = checkAuditAccess(req.params.auditId, req.user);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
+
+    const result = await runWorkflow(workflowId, req.params.auditId, options || {});
+    res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

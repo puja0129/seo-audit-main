@@ -471,6 +471,28 @@ async function runCrawl(auditId) {
     let pageCount    = 0;
     let isPartial    = false;
     const depths     = [];
+    // Throttle progress UPDATEs: write at most once every PROGRESS_INTERVAL pages.
+    // In-memory values are always current; only the DB write is deferred.
+    const PROGRESS_INTERVAL = 5; // ~10 writes for a 50-page audit instead of 50
+    let lastProgressWrite   = 0;
+    let lastProgressUrl     = '';
+
+    // Helper: write progress to DB if enough pages have elapsed or forced.
+    function flushProgress(force = false) {
+      if (!force && (pageCount - lastProgressWrite) < PROGRESS_INTERVAL) return;
+      lastProgressWrite = pageCount;
+      try {
+        db.prepare('UPDATE audits SET current_url = ?, current_stage = ?, current_activity = ?, pages_discovered = ?, pages_analyzed = ? WHERE id = ?')
+          .run(
+            lastProgressUrl,
+            `Crawling (${pageCount}/${maxPages})`,
+            `Fetching: ${lastProgressUrl}`,
+            queue.length + pageCount,
+            pageCount,
+            auditId
+          );
+      } catch {}
+    }
 
     // Process queue with concurrent workers
     while ((queue.length > 0 || !pool.idle) && pageCount < maxPages) {
@@ -506,17 +528,10 @@ async function runCrawl(auditId) {
 
         pageCount++;
         depths.push(item.depth);
+        lastProgressUrl = item.url;
 
-        // Update progress UI
-        db.prepare('UPDATE audits SET current_url = ?, current_stage = ?, current_activity = ?, pages_discovered = ?, pages_analyzed = ? WHERE id = ?')
-          .run(
-            item.url,
-            `Crawling (${pageCount}/${maxPages})`,
-            `Fetching: ${item.url}`,
-            queue.length + pageCount,
-            pageCount,
-            auditId
-          );
+        // Write progress to DB at configured intervals (not every page).
+        flushProgress();
 
         // Launch worker
         const promise = pool.run(() => crawlSinglePage({
@@ -562,6 +577,11 @@ async function runCrawl(auditId) {
 
     // Wait for all remaining workers
     await Promise.allSettled(promises);
+
+    // Force-flush final progress so the UI sees the final page count.
+    flushProgress(true);
+    // Force a DB file write now if using PureJsDatabase (ensures progress is on disk).
+    if (typeof db.forceSave === 'function') db.forceSave();
 
     if (isPartial) {
       const remaining = queue.length;
@@ -612,6 +632,9 @@ async function runCrawl(auditId) {
     db.prepare(`UPDATE audits SET status = ?, current_stage = ?, current_activity = ?,
       finished_at = ? WHERE id = ?`)
       .run(finalStatus, finalStage, finalMsg, new Date().toISOString(), auditId);
+
+    // Force-flush PureJsDatabase so 'completed' status is on disk immediately.
+    if (typeof db.forceSave === 'function') db.forceSave();
 
     console.log(`✅ Audit ${auditId}: ${pageCount} pages, ${issueCount} issues, avg depth ${avgDepth}, status: ${finalStatus}`);
 
@@ -734,15 +757,22 @@ async function crawlSinglePage({ item, auditId, baseUrl, baseDomain, sitemapUrls
     }
   }
 
-  // ── Store links ───────────────────────────────────────────────────────────
-  for (const link of links) {
-    try {
-      db.prepare(`INSERT INTO page_links (audit_id, source_page_id, target_url, anchor_text, link_type, rel_attrs)
-        VALUES (?, ?, ?, ?, ?, ?)`).run(
-        auditId, pageId, link.url, link.anchor, link.type, JSON.stringify(link.rel)
-      );
-    } catch {}
+  // ── Store links (batched in one transaction — no per-link disk flush) ────
+  if (links.length > 0) {
+    const insertLink = db.prepare(
+      `INSERT INTO page_links (audit_id, source_page_id, target_url, anchor_text, link_type, rel_attrs)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    );
+    const insertLinksBatch = db.transaction((lks) => {
+      for (const link of lks) {
+        try {
+          insertLink.run(auditId, pageId, link.url, link.anchor, link.type, JSON.stringify(link.rel));
+        } catch {}
+      }
+    });
+    try { insertLinksBatch(links); } catch {}
   }
+
 
   // ── Discover new internal links for queue ─────────────────────────────────
   if (typeof onNewLinks === 'function') {
@@ -753,7 +783,9 @@ async function crawlSinglePage({ item, auditId, baseUrl, baseDomain, sitemapUrls
   db.prepare('UPDATE audit_pages SET status = ? WHERE id = ?').run('analyzed', pageId);
 }
 
-// ─── Near-Duplicate Detection (Jaccard word similarity) ───────────────────────
+// ─── Near-Duplicate Detection (Jaccard word similarity, optimized) ────────────
+// Pre-computes word sets once; uses upper-bound early-exit to skip pairs that
+// cannot reach the threshold. Same semantics, threshold, and issue output as before.
 
 async function detectNearDuplicates(auditId) {
   const db = getDB();
@@ -762,53 +794,60 @@ async function detectNearDuplicates(auditId) {
       FROM audit_pages WHERE audit_id = ? AND http_status = 200 AND word_count > 50`)
       .all(auditId);
 
-    // Group by exact hash first (already done in issueEngine)
-    const hashGroups = new Map();
-    for (const p of pages) {
-      if (!p.content_hash) continue;
-      if (!hashGroups.has(p.content_hash)) hashGroups.set(p.content_hash, []);
-      hashGroups.get(p.content_hash).push(p);
-    }
+    if (pages.length < 2) return; // nothing to compare
 
-    // For near-dupe: compare title word sets with Jaccard similarity
     const threshold = 0.75;
     const flagged   = new Set();
 
-    for (let i = 0; i < pages.length; i++) {
-      if (flagged.has(pages[i].id)) continue;
-      const titleA = (pages[i].page_title || '').toLowerCase().split(/\W+/).filter(w => w.length > 3);
-      if (titleA.length < 3) continue;
-      const setA = new Set(titleA);
+    // Pre-compute word sets ONCE — O(N) tokenisations instead of O(N²)
+    const wordSets = pages.map(p => {
+      const words = (p.page_title || '')
+        .toLowerCase()
+        .split(/\W+/)
+        .filter(w => w.length > 3);
+      return { page: p, set: new Set(words), size: words.length };
+    });
 
-      for (let j = i + 1; j < pages.length; j++) {
-        if (flagged.has(pages[j].id)) continue;
-        // Skip exact duplicates (already handled)
-        if (pages[i].content_hash && pages[i].content_hash === pages[j].content_hash) continue;
+    for (let i = 0; i < wordSets.length; i++) {
+      if (flagged.has(wordSets[i].page.id)) continue;
+      const { set: setA, size: sizeA, page: pageA } = wordSets[i];
+      if (sizeA < 3) continue;
 
-        const titleB = (pages[j].page_title || '').toLowerCase().split(/\W+/).filter(w => w.length > 3);
-        if (titleB.length < 3) continue;
-        const setB = new Set(titleB);
+      for (let j = i + 1; j < wordSets.length; j++) {
+        if (flagged.has(wordSets[j].page.id)) continue;
 
+        const { set: setB, size: sizeB, page: pageB } = wordSets[j];
+        if (sizeB < 3) continue;
+
+        // Skip exact duplicates (already handled by issueEngine)
+        if (pageA.content_hash && pageA.content_hash === pageB.content_hash) continue;
+
+        // Upper-bound early exit: Jaccard ≤ min(|A|,|B|) / max(|A|,|B|).
+        // When this ceiling is below threshold, no intersection can qualify.
+        const upperBound = Math.min(sizeA, sizeB) / Math.max(sizeA, sizeB);
+        if (upperBound < threshold) continue;
+
+        // Compute real Jaccard similarity
         let intersection = 0;
         for (const w of setA) { if (setB.has(w)) intersection++; }
-        const union = new Set([...setA, ...setB]).size;
+        const union = sizeA + sizeB - intersection; // |A∪B| = |A|+|B|-|A∩B|
         const similarity = union > 0 ? intersection / union : 0;
 
         if (similarity >= threshold) {
-          flagged.add(pages[j].id);
+          flagged.add(pageB.id);
           try {
             db.prepare(`INSERT INTO seo_issues
               (audit_id, page_id, category, issue_code, title, description, severity, impact,
                recommendation, current_value, recommended_value, status)
               VALUES (?, ?, 'content', 'NEAR_DUPLICATE_CONTENT', ?, ?, 'medium', ?, ?, ?, ?, 'open')`)
               .run(
-                auditId, pages[j].id,
+                auditId, pageB.id,
                 `Near-Duplicate Content Detected (${Math.round(similarity*100)}% similar)`,
-                `"${pages[j].page_title || pages[j].url}" is ${Math.round(similarity*100)}% similar to "${pages[i].page_title || pages[i].url}"`,
+                `"${pageB.page_title || pageB.url}" is ${Math.round(similarity*100)}% similar to "${pageA.page_title || pageA.url}"`,
                 'Near-duplicate pages split ranking signals and confuse search intent classification.',
                 'Differentiate content significantly, redirect one to the other, or implement a canonical tag.',
-                pages[j].url,
-                pages[i].url
+                pageB.url,
+                pageA.url
               );
           } catch {}
         }
@@ -818,6 +857,7 @@ async function detectNearDuplicates(auditId) {
     console.warn('Near-duplicate detection error:', e.message);
   }
 }
+
 
 module.exports = {
   runCrawl,

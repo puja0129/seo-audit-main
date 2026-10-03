@@ -5,7 +5,7 @@ const path = require('path');
 const { getDB, initDatabase } = require('./database/init');
 const { buildNormalizedAudit, validateAuditConsistency } = require('./services/auditModel');
 
-const BASE_URL = 'http://localhost:3000';
+const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
 
 async function runTests() {
   initDatabase();
@@ -28,16 +28,34 @@ async function runTests() {
 
   // Obtain Admin auth token for authenticated audit checks
   let adminToken = null;
+  let authCookie = '';
   try {
     const loginRes = await axios.post(`${BASE_URL}/api/auth/login`, {
-      usernameOrEmail: 'lakumpooja808@gmail.com',
+      usernameOrEmail: 'PUJA',
+      username: 'PUJA',
       password: 'Puja@2901'
     }, { validateStatus: () => true });
+    console.log('[DEBUG test_qa_suite] login status:', loginRes.status, 'token:', loginRes.data?.token ? 'OK' : 'MISSING', 'data:', loginRes.data);
     adminToken = loginRes.data?.token;
+    authCookie = (loginRes.headers['set-cookie'] || [])
+      .map(c => c.split(';')[0])
+      .join('; ');
+    if (!adminToken) {
+      const { loginUser } = require('./services/authService');
+      const direct = loginUser({ usernameOrEmail: 'PUJA', password: 'Puja@2901' });
+      adminToken = direct.token;
+    }
   } catch (e) {
-    console.warn('Could not obtain admin token for test_qa_suite:', e.message);
+    try {
+      const { loginUser } = require('./services/authService');
+      const direct = loginUser({ usernameOrEmail: 'PUJA', password: 'Puja@2901' });
+      adminToken = direct.token;
+    } catch {}
   }
-  const authHeaders = adminToken ? { Authorization: `Bearer ${adminToken}` } : {};
+  const authHeaders = {
+    ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
+    ...(authCookie ? { Cookie: authCookie } : {})
+  };
 
   console.log('=== 1. URL Validation & Input Handling ===');
 

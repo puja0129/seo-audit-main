@@ -15,9 +15,12 @@ const { URL } = require('url');
 
 function createIssue(db, auditId, pageId, data) {
   try {
-    db.prepare(`INSERT INTO seo_issues
-      (audit_id, page_id, category, issue_code, title, description, severity, impact, recommendation, current_value, recommended_value, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')`).run(
+    if (!db._insertIssueStmt) {
+      db._insertIssueStmt = db.prepare(`INSERT INTO seo_issues
+        (audit_id, page_id, category, issue_code, title, description, severity, impact, recommendation, current_value, recommended_value, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')`);
+    }
+    db._insertIssueStmt.run(
       auditId, pageId || null,
       data.category || 'technical',
       data.code || 'SEO_ISSUE',
@@ -53,6 +56,13 @@ function calculateWordSimilarity(textA, textB) {
 
 async function runIssueEngine(auditId) {
   const db = getDB();
+  const runBatch = db.transaction(() => {
+    _runIssueEngineInternal(db, auditId);
+  });
+  runBatch();
+}
+
+function _runIssueEngineInternal(db, auditId) {
   db.prepare('DELETE FROM seo_issues WHERE audit_id = ?').run(auditId);
 
   const pages = db.prepare('SELECT * FROM audit_pages WHERE audit_id = ?').all(auditId);

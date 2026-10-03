@@ -239,18 +239,30 @@ function getSERPSummary(auditId) {
   const db = getDB();
   try {
     const results = db.prepare('SELECT * FROM serp_results WHERE audit_id = ? ORDER BY id ASC').all(auditId);
-    if (!results.length) return { available: false, reason: 'No SERP data collected. Configure a SERP provider in Settings.' };
+    if (!results.length) {
+      return {
+        available: false,
+        keywords: 0,
+        queries: [],
+        results: [],
+        reason: 'No SERP data collected. Configure a SERP provider in Settings.'
+      };
+    }
+    const mapped = results.map(r => ({
+      ...r,
+      organic_results: (() => { try { return JSON.parse(r.organic_results); } catch { return []; } })(),
+      features:        (() => { try { return JSON.parse(r.features); } catch { return {}; } })(),
+      ai_analysis:     (() => { try { return JSON.parse(r.ai_analysis); } catch { return null; } })()
+    }));
     return {
       available: true,
       keywords: results.length,
-      results: results.map(r => ({
-        ...r,
-        organic_results: (() => { try { return JSON.parse(r.organic_results); } catch { return []; } })(),
-        features:        (() => { try { return JSON.parse(r.features); } catch { return {}; } })(),
-        ai_analysis:     (() => { try { return JSON.parse(r.ai_analysis); } catch { return null; } })()
-      }))
+      queries: mapped,
+      results: mapped
     };
-  } catch { return { available: false }; }
+  } catch {
+    return { available: false, keywords: 0, queries: [], results: [] };
+  }
 }
 
 module.exports = { runSERPAnalysis, getSERPSummary, getSERPProvider };
