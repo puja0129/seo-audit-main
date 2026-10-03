@@ -39,7 +39,7 @@ class PureJsDatabase {
     // forceSave() bypasses the debounce for critical milestones (audit complete).
     this._dirty = false;
     this._flushTimer = null;
-    this._FLUSH_INTERVAL_MS = 200; // max 5 writes/sec instead of thousands
+    this._FLUSH_INTERVAL_MS = (process.env.NODE_ENV === 'test') ? 0 : 200; // immediate in test, debounced in production
     this._inTransaction = false;   // when true, skip scheduling (flush at end)
     this.load();
     this._registerExitFlush();
@@ -75,6 +75,10 @@ class PureJsDatabase {
         const stat = fs.statSync(this.filePath);
         if (this.lastLoadedMtime && stat.mtimeMs <= this.lastLoadedMtime) {
           return;
+        }
+        // If we have unflushed in-memory changes, persist them before reading
+        if (this._dirty) {
+          this._writeFile();
         }
         const raw = fs.readFileSync(this.filePath, 'utf8');
         const data = JSON.parse(raw);
@@ -112,6 +116,10 @@ class PureJsDatabase {
   save() {
     this._dirty = true;
     if (this._inTransaction) return; // transaction will flush at end
+    if (this._FLUSH_INTERVAL_MS === 0) {
+      this._writeFile();
+      return;
+    }
     if (this._flushTimer) return;   // already scheduled
     this._flushTimer = setTimeout(() => {
       this._flushTimer = null;

@@ -135,7 +135,7 @@ async function runAuthDeviceAuditTests() {
   try {
     const res = await axios.post(`${BASE_URL}/api/auth/register`, {
       username: testUser1.username, // duplicate
-      phone: '1111111111',
+      phone: '987' + Math.floor(1000000 + Math.random() * 8999999),
       email: `${testPrefix}_different1@example.com`,
       password: 'Password123!',
       confirmPassword: 'Password123!'
@@ -163,7 +163,7 @@ async function runAuthDeviceAuditTests() {
   try {
     const res = await axios.post(`${BASE_URL}/api/auth/register`, {
       username: `${testPrefix}_diffuser2`,
-      phone: '2222222222',
+      phone: '988' + Math.floor(1000000 + Math.random() * 8999999),
       email: testUser1.email, // duplicate
       password: 'Password123!',
       confirmPassword: 'Password123!'
