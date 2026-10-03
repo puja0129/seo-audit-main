@@ -246,7 +246,16 @@ async function mapKeywordsToPages(auditId) {
     FROM audit_pages WHERE audit_id = ? AND http_status = 200`).all(auditId);
 
   const mappings = [];
-  const { calculateWordSimilarity } = require('./issueEngine');
+  const getWordSim = (a, b) => {
+    if (!a || !b) return 0;
+    const wA = new Set(a.toLowerCase().split(/\W+/).filter(w => w.length > 3));
+    const wB = new Set(b.toLowerCase().split(/\W+/).filter(w => w.length > 3));
+    if (wA.size === 0 || wB.size === 0) return 0;
+    let inter = 0;
+    for (const w of wA) { if (wB.has(w)) inter++; }
+    const union = new Set([...wA, ...wB]).size;
+    return union > 0 ? inter / union : 0;
+  };
 
   for (const kw of keywords.slice(0, 30)) {
     let bestMatch = null;
@@ -256,7 +265,7 @@ async function mapKeywordsToPages(auditId) {
     for (const page of pages) {
       const pageText = `${page.page_title || ''} ${page.h1 || ''} ${page.meta_description || ''}`.toLowerCase();
       const directMatch = pageText.includes(kwText) ? 0.3 : 0;
-      const similarity  = calculateWordSimilarity(kwText, pageText);
+      const similarity  = getWordSim(kwText, pageText);
       const score = similarity + directMatch;
 
       if (score > bestScore) {
@@ -268,7 +277,7 @@ async function mapKeywordsToPages(auditId) {
     // Check for potential cannibalization (multiple pages targeting same keyword)
     const matchingPages = pages.filter(p => {
       const t = `${p.page_title || ''} ${p.h1 || ''}`.toLowerCase();
-      return t.includes(kwText) || calculateWordSimilarity(kwText, t) > 0.4;
+      return t.includes(kwText) || getWordSim(kwText, t) > 0.4;
     });
 
     mappings.push({

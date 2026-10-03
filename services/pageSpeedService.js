@@ -107,7 +107,6 @@ async function fetchPageSpeedData(url, strategy = 'mobile', apiKey = null, timeo
     const size = (item.transferSize || 0) / 1024;
     totalSizeKb += size;
     const url2 = (item.url || '').split('?')[0];
-    if (/\.js(\b|$)/.test(url2))                cssKb   === cssKb; // handled below
     if (/\.(js)(\b|$)/.test(url2))              jsKb    += size;
     if (/\.(css)(\b|$)/.test(url2))             cssKb   += size;
     if (/\.(png|jpg|jpeg|webp|gif|svg|ico)/.test(url2)) imageKb += size;
@@ -123,9 +122,12 @@ async function fetchPageSpeedData(url, strategy = 'mobile', apiKey = null, timeo
     bestPracticesScore,
     // Field Data (CrUX — real user measurements)
     lcp:  getMetric('LARGEST_CONTENTFUL_PAINT_MS'),
-    fid:  getMetric('FIRST_INPUT_DELAY_MS'),  // FID (legacy, before INP)
+    // INP (Interaction to Next Paint) — Google Core Web Vital since March 2024
+    inp:  getMetric('INTERACTION_TO_NEXT_PAINT'),
     cls:  getMetric('CUMULATIVE_LAYOUT_SHIFT_SCORE'),
     fcp:  getMetric('FIRST_CONTENTFUL_PAINT_MS'),
+    // FID kept for backward compatibility (deprecated by Google, replaced by INP)
+    fid:  getMetric('FIRST_INPUT_DELAY_MS'),
     // Lab Data (Lighthouse)
     lcpLab: getLabMetric('largest-contentful-paint'),
     clsLab: getLabMetric('cumulative-layout-shift'),
@@ -145,6 +147,7 @@ async function fetchPageSpeedData(url, strategy = 'mobile', apiKey = null, timeo
     opportunities:       opportunities.slice(0, 10),
     // Origin-level CWV (all users on domain)
     originLcp: getMetric('LARGEST_CONTENTFUL_PAINT_MS', origin),
+    originInp: getMetric('INTERACTION_TO_NEXT_PAINT', origin),
     originCls: getMetric('CUMULATIVE_LAYOUT_SHIFT_SCORE', origin),
     originFcp: getMetric('FIRST_CONTENTFUL_PAINT_MS', origin)
   };

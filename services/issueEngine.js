@@ -63,6 +63,18 @@ async function runIssueEngine(auditId) {
 }
 
 function _runIssueEngineInternal(db, auditId) {
+  // Snapshot existing non-open manual statuses (e.g. 'resolved', 'ignored') to preserve user triage
+  const preservedStatuses = new Map();
+  try {
+    const prior = db.prepare('SELECT issue_code, page_id, status FROM seo_issues WHERE audit_id = ?').all(auditId);
+    for (const p of prior) {
+      if (p.status && p.status !== 'open') {
+        const key = `${p.issue_code || ''}::${p.page_id || ''}`;
+        preservedStatuses.set(key, p.status);
+      }
+    }
+  } catch {}
+
   db.prepare('DELETE FROM seo_issues WHERE audit_id = ?').run(auditId);
 
   const pages = db.prepare('SELECT * FROM audit_pages WHERE audit_id = ?').all(auditId);
@@ -753,6 +765,21 @@ function _runIssueEngineInternal(db, auditId) {
         current: `Mixed: ${[...urlDomains].join(', ')}`,
         recommended: 'Single canonical host'
       });
+    }
+  }
+
+  // Restore preserved manual statuses (e.g. resolved, ignored)
+  if (preservedStatuses.size > 0) {
+    for (const [key, savedStatus] of preservedStatuses) {
+      const [issueCode, pageIdStr] = key.split('::');
+      const pageId = pageIdStr && pageIdStr !== 'null' && pageIdStr !== 'undefined' ? parseInt(pageIdStr, 10) : null;
+      try {
+        if (pageId) {
+          db.prepare('UPDATE seo_issues SET status = ? WHERE audit_id = ? AND issue_code = ? AND page_id = ?').run(savedStatus, auditId, issueCode, pageId);
+        } else {
+          db.prepare('UPDATE seo_issues SET status = ? WHERE audit_id = ? AND issue_code = ? AND page_id IS NULL').run(savedStatus, auditId, issueCode);
+        }
+      } catch {}
     }
   }
 }

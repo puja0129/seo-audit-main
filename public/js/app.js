@@ -2174,6 +2174,7 @@ function navigate(viewName) {
     'backlinks': { title: 'Backlink & Authority Analysis', sub: 'Referring domain health, anchor text distribution, and risk classifications' },
     'competitor': { title: 'Competitor SEO Benchmarking', sub: 'Side-by-side crawl comparison, 11-category matrix, and gap analysis' },
     'history': { title: 'Historical Snapshots & Progression', sub: 'Compare audit milestones, track category score deltas, and detect regressions' },
+    'automation': { title: 'Automation Engine (n8n-Style)', sub: 'Multi-step automated workflows, scheduled crawls, competitor benchmarking, and webhook dispatchers' },
     'reports': { title: 'Reports & Export Center', sub: 'Download client-ready PDF reports, Excel workbooks, or developer sprint tasks' },
     'settings': { title: 'Settings & AI Providers', sub: 'Configure OpenAI, Anthropic, Gemini, backlink providers, and crawl rules' },
     'admin': { title: 'Admin Panel', sub: 'Manage registered users, audit statuses, and device bindings' }
@@ -2197,6 +2198,7 @@ function navigate(viewName) {
   if (viewName === 'backlinks' && currentAuditId) loadBacklinksView();
   if (viewName === 'competitor') loadCompetitorView();
   if (viewName === 'history') loadHistoryView();
+  if (viewName === 'automation') loadAutomationView();
   if (viewName === 'ai-chat' && currentAuditId) loadChatHistory();
   if (viewName === 'reports') updateReportsView();
   if (viewName === 'admin') loadAdminPanel();
@@ -5590,14 +5592,25 @@ async function crawlAndCompareCompetitor() {
   }
 
   try {
-    showSwalToast(`Crawling competitor ${validation.url}...`, 'info', 6000);
+    showSwalToast(`Starting competitor audit for ${validation.url}...`, 'info', 4000);
     const res = await fetch(`/api/audits/${currentAuditId}/competitor-crawl`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify({ competitorUrl: validation.url, maxPages: 15 })
     });
     const data = await res.json();
-    if (data.success && data.comparison) {
+    if (!data.success) {
+      showSwalAlert({
+        title: 'Competitor Crawl Failed',
+        text: data.error || 'Failed to crawl and benchmark competitor.',
+        icon: 'error'
+      });
+      if (btn) { btn.innerHTML = orig; btn.disabled = false; }
+      return;
+    }
+
+    if (data.comparison) {
       showSwalAlert({
         title: 'Competitor Analysis Complete!',
         text: `Comparative benchmark matrix generated for ${validation.url}.`,
@@ -5605,20 +5618,73 @@ async function crawlAndCompareCompetitor() {
       });
       renderCompetitorMatrix(data.comparison);
       loadAudits();
-    } else {
-      showSwalAlert({
-        title: 'Competitor Crawl Failed',
-        text: data.error || 'Failed to crawl and benchmark competitor.',
-        icon: 'error'
-      });
+      if (btn) { btn.innerHTML = orig; btn.disabled = false; }
+      return;
     }
+
+    // Async polling mode
+    const compAuditId = data.competitorAuditId;
+    let pollCount = 0;
+    const maxPolls = 60;
+    const interval = setInterval(async () => {
+      pollCount++;
+      try {
+        const pRes = await fetch(`/api/audits/${compAuditId}/progress`, {
+          headers: getAuthHeaders(),
+          credentials: 'include'
+        });
+        const pData = await pRes.json();
+        const p = pData.progress || {};
+
+        if (btn) {
+          const pg = p.pages_analyzed || 0;
+          const maxP = p.max_pages || 15;
+          btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Crawling ${pg}/${maxP}...`;
+        }
+
+        if (p.status === 'completed' || p.status === 'partial' || pollCount >= maxPolls) {
+          clearInterval(interval);
+          const cRes = await fetch(`/api/audits/${currentAuditId}/competitor-compare/${compAuditId}`, {
+            headers: getAuthHeaders(),
+            credentials: 'include'
+          });
+          const cData = await cRes.json();
+          if (cData.success && cData.comparison) {
+            showSwalAlert({
+              title: 'Competitor Analysis Complete!',
+              text: `Comparative benchmark matrix generated for ${validation.url}.`,
+              icon: 'success'
+            });
+            renderCompetitorMatrix(cData.comparison);
+            loadAudits();
+          } else {
+            showSwalAlert({
+              title: 'Competitor Crawl Finished',
+              text: 'Competitor audit finished. Reloading matrix.',
+              icon: 'info'
+            });
+            loadAudits();
+          }
+          if (btn) { btn.innerHTML = orig; btn.disabled = false; }
+        } else if (p.status === 'failed') {
+          clearInterval(interval);
+          showSwalAlert({
+            title: 'Competitor Crawl Failed',
+            text: p.error_message || 'Competitor crawl failed.',
+            icon: 'error'
+          });
+          if (btn) { btn.innerHTML = orig; btn.disabled = false; }
+        }
+      } catch (err) {
+        // Continue polling on transient errors
+      }
+    }, 1500);
   } catch (e) {
     showSwalAlert({
       title: 'Connection Error',
       text: 'Error crawling competitor: ' + e.message,
       icon: 'error'
     });
-  } finally {
     if (btn) {
       btn.innerHTML = orig;
       btn.disabled = false;
@@ -6830,6 +6896,208 @@ async function handleSaveProviderSettings(e) {
   }
 }
 
+// ─── 11. Automation Engine (n8n-Style) View & Controller ─────────────────────
+
+async function loadAutomationView() {
+  const grid = document.getElementById('automationWorkflowsGrid');
+  const countBadge = document.getElementById('automationExecCountBadge');
+
+  if (grid) grid.innerHTML = '<div style="grid-column: span 2; text-align: center; color: var(--secondary); padding: 2rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading automation workflows...</div>';
+
+  try {
+    const [wfRes, execRes] = await Promise.all([
+      fetch('/api/automation/workflows', { headers: getAuthHeaders(), credentials: 'include' }).then(r => r.json()),
+      fetch('/api/automation/executions', { headers: getAuthHeaders(), credentials: 'include' }).then(r => r.json())
+    ]);
+
+    if (wfRes.success && wfRes.workflows) {
+      renderAutomationWorkflows(wfRes.workflows);
+    }
+
+    if (execRes.success && execRes.executions) {
+      if (countBadge) countBadge.textContent = `${execRes.executions.length} Executions`;
+      renderAutomationExecutions(execRes.executions);
+    }
+  } catch (err) {
+    if (grid) grid.innerHTML = `<div style="grid-column: span 2; color: var(--critical); padding: 1rem;">Failed to load automations: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function renderAutomationWorkflows(workflows) {
+  const grid = document.getElementById('automationWorkflowsGrid');
+  if (!grid) return;
+
+  if (!workflows || workflows.length === 0) {
+    grid.innerHTML = '<div style="grid-column: span 2; text-align: center; color: var(--secondary); padding: 2rem;">No automation pipelines configured.</div>';
+    return;
+  }
+
+  grid.innerHTML = workflows.map(wf => {
+    const triggerBadge = wf.trigger_type.includes('schedule')
+      ? '<span class="pill badge-info"><i class="fa-solid fa-clock"></i> Scheduled Cron</span>'
+      : wf.trigger_type.includes('event')
+      ? '<span class="pill badge-high"><i class="fa-solid fa-bolt"></i> Event Trigger</span>'
+      : '<span class="pill badge-low"><i class="fa-solid fa-hand"></i> Manual Run</span>';
+
+    const nodesList = (wf.nodes || []).map(n => `
+      <span style="background: var(--bg); border: 1px solid var(--border); padding: 0.25rem 0.5rem; border-radius: 6px; font-size: 0.74rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+        <i class="fa-solid fa-cube" style="color: var(--primary);"></i> ${escapeHtml(n.name || n.action || n.type)}
+      </span>
+    `).join(' <i class="fa-solid fa-arrow-right" style="color: var(--secondary); font-size: 0.65rem;"></i> ');
+
+    return `
+      <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; border-top: 4px solid var(--primary);">
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
+            <h4 style="font-size: 1.05rem; font-weight: 700; margin: 0;">${escapeHtml(wf.name)}</h4>
+            ${triggerBadge}
+          </div>
+          <p style="color: var(--secondary); font-size: 0.84rem; line-height: 1.45; margin-bottom: 1rem;">
+            ${escapeHtml(wf.description || 'No description.')}
+          </p>
+          <div style="margin-bottom: 1.25rem;">
+            <label style="font-size: 0.72rem; font-weight: 700; color: var(--secondary); text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 0.4rem;">Execution Pipeline Nodes</label>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;">
+              ${nodesList || '<span style="color:var(--secondary); font-size:0.75rem;">No nodes</span>'}
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 0.75rem; border-top: 1px solid var(--border);">
+          <span class="pill ${wf.status === 'active' ? 'badge-low' : 'badge-secondary'}" style="text-transform: capitalize;">
+            <i class="fa-solid fa-circle-dot"></i> ${escapeHtml(wf.status)}
+          </span>
+          <button class="btn btn-sm btn-primary" onclick="runAutomationWorkflow('${wf.id}', this)">
+            <i class="fa-solid fa-play"></i> Run Pipeline Now
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderAutomationExecutions(executions) {
+  const tbody = document.getElementById('automationExecutionsTableBody');
+  if (!tbody) return;
+
+  if (!executions || executions.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--secondary); padding: 1.5rem;">No executions recorded yet. Click "Run Pipeline Now" to execute an automation.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = executions.map(ex => {
+    const statusBadge = ex.status === 'completed'
+      ? '<span class="pill badge-low"><i class="fa-solid fa-check"></i> Completed</span>'
+      : ex.status === 'running'
+      ? '<span class="pill badge-info"><i class="fa-solid fa-spinner fa-spin"></i> Running</span>'
+      : '<span class="pill badge-critical"><i class="fa-solid fa-triangle-exclamation"></i> Failed</span>';
+
+    const dur = ex.duration_ms ? `${ex.duration_ms}ms` : '—';
+    const started = ex.started_at ? new Date(ex.started_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+
+    return `
+      <tr>
+        <td style="font-family: monospace; font-size: 0.78rem;">${escapeHtml(ex.id)}</td>
+        <td><strong>${escapeHtml(ex.workflow_id)}</strong></td>
+        <td>${statusBadge}</td>
+        <td style="font-size: 0.82rem; color: var(--secondary);">${started}</td>
+        <td style="font-size: 0.82rem;">${dur}</td>
+        <td style="max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; color: var(--secondary);">
+          ${escapeHtml(ex.summary || 'Executing pipeline nodes...')}
+        </td>
+        <td>
+          <button class="btn btn-xs btn-outline-secondary" onclick="viewWorkflowExecutionLogs('${ex.id}')">
+            <i class="fa-solid fa-list-ul"></i> View Trace
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function runAutomationWorkflow(workflowId, btn) {
+  const orig = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Executing...';
+    btn.disabled = true;
+  }
+
+  try {
+    showToast('Executing automation pipeline...', 'info');
+    const res = await fetch(`/api/automation/workflows/${workflowId}/run`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ auditId: currentAuditId })
+    }).then(r => r.json());
+
+    if (res.success && res.execution) {
+      showToast(`Automation finished: ${res.execution.status}`, res.execution.status === 'completed' ? 'low' : 'critical');
+      loadAutomationView();
+    } else {
+      showToast(res.error || 'Execution failed', 'critical');
+    }
+  } catch (err) {
+    showToast(err.message, 'critical');
+  } finally {
+    if (btn) {
+      btn.innerHTML = orig;
+      btn.disabled = false;
+    }
+  }
+}
+
+async function viewWorkflowExecutionLogs(executionId) {
+  const modal = document.getElementById('workflowLogsModal');
+  const container = document.getElementById('workflowLogsContainer');
+  const subtitle = document.getElementById('workflowLogsSubtitle');
+  if (!modal || !container) return;
+
+  container.innerHTML = '<div style="text-align: center; color: var(--secondary); padding: 2rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading step traces...</div>';
+  modal.classList.add('show');
+
+  try {
+    const res = await fetch(`/api/automation/executions/${executionId}`, {
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    }).then(r => r.json());
+
+    if (res.success && res.execution) {
+      const ex = res.execution;
+      if (subtitle) subtitle.textContent = `Pipeline: ${ex.workflow_id} • Status: ${ex.status} • Duration: ${ex.duration_ms || 0}ms`;
+
+      const logs = ex.logs || [];
+      if (logs.length === 0) {
+        container.innerHTML = '<div style="color: var(--secondary); text-align: center; padding: 1.5rem;">No step traces recorded for this execution.</div>';
+        return;
+      }
+
+      container.innerHTML = logs.map((l, idx) => `
+        <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.5rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+            <span style="font-weight: 700; font-size: 0.88rem; display: flex; align-items: center; gap: 0.4rem;">
+              <span style="background: var(--primary); color: #fff; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem;">${idx + 1}</span>
+              ${escapeHtml(l.node_name || l.node_id)}
+            </span>
+            <span class="pill ${l.status === 'success' ? 'badge-low' : l.status === 'failed' ? 'badge-critical' : 'badge-info'}" style="font-size: 0.7rem;">
+              ${escapeHtml(l.status)}
+            </span>
+          </div>
+          <pre style="margin: 0; font-size: 0.75rem; background: var(--surface); padding: 0.5rem; border-radius: 4px; overflow-x: auto; color: var(--text);">${escapeHtml(l.output || '')}</pre>
+        </div>
+      `).join('');
+    } else {
+      container.innerHTML = `<div style="color: var(--critical); padding: 1rem;">${escapeHtml(res.error || 'Execution not found')}</div>`;
+    }
+  } catch (err) {
+    container.innerHTML = `<div style="color: var(--critical); padding: 1rem;">Failed to load trace: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function closeWorkflowLogsModal() {
+  const modal = document.getElementById('workflowLogsModal');
+  if (modal) modal.classList.remove('show');
+}
+
 // ─── Global Exports for All New Features ─────────────────────────────────────
 window.loadKeywordsAndSerpView = loadKeywordsAndSerpView;
 window.triggerKeywordResearch = triggerKeywordResearch;
@@ -6854,4 +7122,11 @@ window.loadPageSpeedHealthTab = loadPageSpeedHealthTab;
 window.triggerPageSpeedAnalysis = triggerPageSpeedAnalysis;
 window.loadExternalLinksHealthTab = loadExternalLinksHealthTab;
 window.handleSaveProviderSettings = handleSaveProviderSettings;
+window.loadAutomationView = loadAutomationView;
+window.renderAutomationWorkflows = renderAutomationWorkflows;
+window.renderAutomationExecutions = renderAutomationExecutions;
+window.runAutomationWorkflow = runAutomationWorkflow;
+window.viewWorkflowExecutionLogs = viewWorkflowExecutionLogs;
+window.closeWorkflowLogsModal = closeWorkflowLogsModal;
+
 

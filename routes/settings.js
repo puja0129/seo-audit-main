@@ -4,7 +4,9 @@ const { getDB } = require('../database/init');
 const { testProvider, sanitizeAiError } = require('../services/aiService');
 const { requireAuth } = require('../services/authService');
 
-// GET /api/settings - Get all application settings and providers
+// GET /api/settings - Get application settings
+// Public-safe subset returned for unauthenticated requests.
+// Full settings (provider keys, AI config, weights) require auth.
 router.get('/', (req, res) => {
   try {
     const db = getDB();
@@ -25,13 +27,45 @@ router.get('/', (req, res) => {
       aiSearch: Number(settings.score_weight_aiSearch || settings.score_weight_ai_search || 5)
     };
 
-    const providers = db.prepare('SELECT id, name, display_name, is_enabled, last_tested_at, last_test_status FROM api_providers').all();
+    // Provider list: strip api_key/api_secret from unauthenticated responses
+    const isAuthenticated = !!(req.user);
+    const providerCols = isAuthenticated
+      ? 'id, name, display_name, is_enabled, last_tested_at, last_test_status, config'
+      : 'id, name, display_name, is_enabled, last_tested_at, last_test_status';
+    const providers = db.prepare(`SELECT ${providerCols} FROM api_providers`).all();
 
-    res.json({ success: true, settings, providers });
+    // Annotate implementation status for honest provider display
+    const IMPLEMENTED_PROVIDERS = new Set([
+      'openai', 'anthropic', 'gemini', 'groq',
+      'valueserp', 'serpapi', 'dataforseo',
+      'ahrefs', 'moz', 'pagespeed'
+    ]);
+    const annotatedProviders = providers.map(p => ({
+      ...p,
+      implementation_status: IMPLEMENTED_PROVIDERS.has(p.name) ? 'available' : 'not_implemented'
+    }));
+
+    // Strip sensitive keys from unauthenticated responses
+    let safeSettings = settings;
+    if (!isAuthenticated) {
+      const SAFE_KEYS = new Set([
+        'app_name', 'score_weight_technical', 'score_weight_onpage', 'score_weight_content',
+        'score_weight_indexability', 'score_weight_links', 'score_weight_performance',
+        'score_weight_schema', 'score_weight_images', 'score_weight_accessibility',
+        'score_weight_security', 'score_weight_aiSearch', 'score_weight_ai_search', 'weights'
+      ]);
+      safeSettings = {};
+      for (const [k, v] of Object.entries(settings)) {
+        if (SAFE_KEYS.has(k)) safeSettings[k] = v;
+      }
+    }
+
+    res.json({ success: true, settings: safeSettings, providers: annotatedProviders });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
+
 
 // POST /api/settings - Update application settings (Requires authentication)
 router.post('/', requireAuth, (req, res) => {
@@ -59,7 +93,7 @@ router.post('/providers/:name', requireAuth, (req, res) => {
     const { api_key, api_secret, is_enabled, config } = req.body;
     const db = getDB();
 
-    db.prepare(`UPDATE api_providers SET 
+    db.prepare(`UPDATE api_providers SET
       api_key = COALESCE(?, api_key),
       api_secret = COALESCE(?, api_secret),
       is_enabled = COALESCE(?, is_enabled),
@@ -78,8 +112,8 @@ router.post('/providers/:name', requireAuth, (req, res) => {
   }
 });
 
-// POST /api/settings/providers/:name/test - Test connection
-router.post('/providers/:name/test', async (req, res) => {
+// POST /api/settings/providers/:name/test - Test connection (Requires authentication)
+router.post('/providers/:name/test', requireAuth, async (req, res) => {
   const providerName = req.params.name;
   let apiKey = req.body.api_key;
 

@@ -863,6 +863,9 @@ function initDatabase() {
     CREATE TABLE IF NOT EXISTS audit_keywords;
     CREATE TABLE IF NOT EXISTS serp_results;
     CREATE TABLE IF NOT EXISTS content_refresh_cache;
+    CREATE TABLE IF NOT EXISTS automation_workflows;
+    CREATE TABLE IF NOT EXISTS automation_executions;
+    CREATE TABLE IF NOT EXISTS automation_logs;
 
     INSERT OR IGNORE INTO settings (key, value) VALUES
       ('app_name', 'SEO Audit Platform'),
@@ -884,7 +887,6 @@ function initDatabase() {
       ('score_weight_accessibility', '5'),
       ('score_weight_security', '5'),
       ('score_weight_aiSearch', '5'),
-      ('score_weight_ai_search', '5'),
       ('ai_provider', 'openai'),
       ('ai_model', 'gpt-4o-mini'),
       ('ai_temperature', '0.3'),
@@ -943,8 +945,76 @@ function initDatabase() {
     db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(k, v);
   }
 
+  // Remove legacy duplicate score_weight_ai_search key if it exists
+  try {
+    db.prepare("DELETE FROM settings WHERE key = 'score_weight_ai_search'").run();
+  } catch (e) {}
+
   // Migrate existing users to have new fields
   migrateUsers(db);
+
+  // Seed default automation workflows if empty
+  try {
+    const existingWf = db.prepare('SELECT COUNT(*) as count FROM automation_workflows').get();
+    if (!existingWf || existingWf.count === 0) {
+      const defaultWfs = [
+        {
+          id: 'wf_weekly_health',
+          name: 'Weekly Full SEO Health Check & Report',
+          description: 'Runs scheduled technical crawl, computes weighted scores, generates AI executive insights, and compiles PDF/HTML report.',
+          trigger_type: 'schedule_weekly',
+          trigger_config: JSON.stringify({ interval: '7d', cron: '0 0 * * 1' }),
+          nodes: JSON.stringify([
+            { id: 'trigger_1', type: 'trigger', name: 'Weekly Schedule', config: { cron: '0 0 * * 1' } },
+            { id: 'crawl_1', type: 'action', action: 'run_audit', name: 'Execute Deep Crawl', config: { max_pages: 50, max_depth: 3 } },
+            { id: 'score_1', type: 'action', action: 'calculate_score', name: 'Compute 11-Category Score', config: {} },
+            { id: 'ai_1', type: 'action', action: 'run_ai_analysis', name: 'Generate AI Insights & Roadmap', config: {} },
+            { id: 'report_1', type: 'action', action: 'generate_report', name: 'Compile Executive Report', config: { format: 'html' } }
+          ]),
+          status: 'active',
+          created_at: new Date().toISOString()
+        },
+        {
+          id: 'wf_competitor_gap',
+          name: 'Continuous Competitor Benchmark & Gap Matrix',
+          description: 'Triggers competitor crawl comparison when main audit completes, highlighting backlink and content gaps.',
+          trigger_type: 'event_audit_complete',
+          trigger_config: JSON.stringify({ event: 'audit_completed' }),
+          nodes: JSON.stringify([
+            { id: 'trigger_2', type: 'trigger', name: 'Audit Completed Event', config: { event: 'audit_completed' } },
+            { id: 'comp_1', type: 'action', action: 'run_competitor_crawl', name: 'Benchmark Competitor URLs', config: { max_pages: 15 } },
+            { id: 'matrix_1', type: 'action', action: 'generate_competitor_matrix', name: 'Synthesize Delta Matrix', config: {} }
+          ]),
+          status: 'active',
+          created_at: new Date().toISOString()
+        },
+        {
+          id: 'wf_critical_alert',
+          name: 'Critical SEO Blocker & Webhook Dispatcher',
+          description: 'Detects critical site outages (5xx server errors, robots.txt blocking all bots, missing sitemap) and dispatches webhook alerts.',
+          trigger_type: 'event_score_drop',
+          trigger_config: JSON.stringify({ threshold: 60, min_critical_issues: 1 }),
+          nodes: JSON.stringify([
+            { id: 'trigger_3', type: 'trigger', name: 'Critical Issue Threshold', config: { min_critical: 1 } },
+            { id: 'detect_1', type: 'action', action: 'detect_critical_issues', name: 'Filter Critical Blockers', config: {} },
+            { id: 'webhook_1', type: 'action', action: 'dispatch_webhook', name: 'Send Alert Notification', config: { webhook_url: '' } }
+          ]),
+          status: 'active',
+          created_at: new Date().toISOString()
+        }
+      ];
+
+      for (const w of defaultWfs) {
+        db.prepare(`INSERT OR IGNORE INTO automation_workflows 
+          (id, name, description, trigger_type, trigger_config, nodes, status, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          w.id, w.name, w.description, w.trigger_type, w.trigger_config, w.nodes, w.status, w.created_at
+        );
+      }
+    }
+  } catch (e) {
+    console.warn('Automation workflows seeding warning:', e.message);
+  }
 
   // Seed / Configure Dedicated Administrator Account (PUJA)
   seedDedicatedAdmin(db);
@@ -954,28 +1024,49 @@ function initDatabase() {
 }
 
 /**
- * Configure dedicated Administrator account (PUJA / lakumpooja808@gmail.com)
- * with unlimited access and secure PBKDF2 hashing.
+ * Configure dedicated Administrator account.
+ *
+ * Credentials are read from environment variables ONLY:
+ *   ADMIN_EMAIL      (required)
+ *   ADMIN_USERNAME   (required)
+ *   ADMIN_PASSWORD   (required)
+ *   ADMIN_PHONE      (optional)
+ *
+ * If env vars are not set, a warning is emitted and setup is skipped.
+ * NEVER hardcode credentials in source code.
  */
 function seedDedicatedAdmin(db) {
   try {
-    const adminEmail = 'lakumpooja808@gmail.com';
-    const adminUsername = 'PUJA';
-    const adminPhone = '8758632908';
-    const adminPassword = 'Puja@2901';
+    const adminEmail    = process.env.ADMIN_EMAIL    || null;
+    const adminUsername = process.env.ADMIN_USERNAME || null;
+    const adminPassword = process.env.ADMIN_PASSWORD || null;
+    const adminPhone    = process.env.ADMIN_PHONE    || null;
 
-    const normalizedEmail = adminEmail.toLowerCase();
+    if (!adminEmail || !adminUsername || !adminPassword) {
+      // Only warn in non-production; in dev this is expected to be set in .env
+      if (process.env.NODE_ENV !== 'test') {
+        console.warn(
+          '⚠️  Admin account not seeded: ADMIN_EMAIL, ADMIN_USERNAME, and ADMIN_PASSWORD ' +
+          'environment variables must all be set. See .env.example for reference.'
+        );
+      }
+      return;
+    }
+
+    const normalizedEmail    = adminEmail.toLowerCase();
     const normalizedUsername = adminUsername.toLowerCase();
 
     // Check by email or username
-    let existing = db.prepare('SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(username) = ?').get(normalizedEmail, normalizedUsername);
+    let existing = db.prepare(
+      'SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(username) = ?'
+    ).get(normalizedEmail, normalizedUsername);
 
-    const salt = existing?.salt || crypto.randomBytes(16).toString('hex');
+    const salt         = existing?.salt || crypto.randomBytes(16).toString('hex');
     const passwordHash = crypto.pbkdf2Sync(adminPassword, salt, 100000, 64, 'sha512').toString('hex');
-    const now = new Date().toISOString();
+    const now          = new Date().toISOString();
 
     if (existing) {
-      db.prepare(`UPDATE users SET 
+      db.prepare(`UPDATE users SET
         username = ?,
         phone = ?,
         email = ?,
@@ -993,7 +1084,7 @@ function seedDedicatedAdmin(db) {
         salt,
         existing.id
       );
-      console.log('✅ Dedicated Administrator Account updated & ready (PUJA / ' + adminEmail + ')');
+      console.log('✅ Administrator account updated (' + adminUsername + ' / ' + adminEmail + ')');
     } else {
       const id = crypto.randomUUID();
       db.prepare(`INSERT INTO users (id, username, phone, email, password_hash, salt, full_name, role,
@@ -1005,13 +1096,13 @@ function seedDedicatedAdmin(db) {
         adminEmail,
         passwordHash,
         salt,
-        'PUJA Administrator',
+        adminUsername + ' Administrator',
         now
       );
-      console.log('✅ Dedicated Administrator Account created (PUJA / ' + adminEmail + ')');
+      console.log('✅ Administrator account created (' + adminUsername + ' / ' + adminEmail + ')');
     }
   } catch (err) {
-    console.warn('Dedicated admin setup warning:', err.message);
+    console.warn('Admin account setup warning:', err.message);
   }
 }
 

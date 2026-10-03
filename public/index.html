@@ -307,6 +307,11 @@
           <i class="fa-solid fa-code-compare"></i>
           <span>History & Deltas</span>
         </a>
+        <a class="nav-item" data-view="automation" href="javascript:void(0)" role="button" onclick="navigate('automation')">
+          <i class="fa-solid fa-network-wired"></i>
+          <span>Automation Engine</span>
+          <span class="badge badge-primary" style="font-size: 0.65rem; padding: 0.15rem 0.4rem;">n8n</span>
+        </a>
         <a class="nav-item" data-view="reports" href="javascript:void(0)" role="button" onclick="navigate('reports')">
           <i class="fa-solid fa-file-arrow-down"></i>
           <span>Reports & Export</span>
@@ -2233,6 +2238,61 @@
         </div>
       </section>
 
+      <!-- ─── 9b. VIEW: Automation Engine (n8n-Style) ───────────────────────── -->
+      <section id="view-automation" class="view-section" style="display: none;">
+        <div class="card mb-4">
+          <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+              <h3><i class="fa-solid fa-network-wired" style="color: var(--primary);"></i> n8n-Style SEO Automation Pipelines</h3>
+              <p style="color: var(--secondary); font-size: 0.85rem; margin-top: 0.25rem;">
+                Autonomous multi-step execution graphs for scheduled crawls, competitor gap detection, AI insights synthesis, and webhook alerts.
+              </p>
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+              <button class="btn btn-outline-primary btn-sm" onclick="loadAutomationView()">
+                <i class="fa-solid fa-rotate"></i> Refresh
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Workflows Grid -->
+        <div style="margin-bottom: 2rem;">
+          <h4 style="font-size: 1.05rem; font-weight: 700; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+            <i class="fa-solid fa-diagram-project" style="color: var(--primary);"></i> Active Automation Pipelines
+          </h4>
+          <div id="automationWorkflowsGrid" class="grid-2" style="gap: 1.25rem;">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- Execution History & Step Logs Monitor -->
+        <div class="card">
+          <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <h4><i class="fa-solid fa-clock-rotate-left" style="color: var(--primary);"></i> Live Execution Monitor & Run History</h4>
+            <span id="automationExecCountBadge" class="pill badge-info">0 Executions</span>
+          </div>
+          <div style="overflow-x: auto; padding-top: 0.5rem;">
+            <table class="table" style="width: 100%;">
+              <thead>
+                <tr>
+                  <th>Execution ID</th>
+                  <th>Workflow</th>
+                  <th>Status</th>
+                  <th>Started At</th>
+                  <th>Duration</th>
+                  <th>Summary</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="automationExecutionsTableBody">
+                <tr><td colspan="7" style="text-align: center; color: var(--secondary); padding: 2rem;">Loading execution history...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- ─── 10. VIEW: Settings ─────────────────────────────────────────────── -->
       <section id="view-settings" class="view-section" style="display: none;">
         <div class="grid-2">
@@ -2350,7 +2410,8 @@
                     <option value="none">None (Heuristic / No Live Calls)</option>
                     <option value="valueserp">ValueSERP</option>
                     <option value="serpapi">SerpAPI</option>
-                    <option value="brightdata">BrightData SERP</option>
+                    <option value="dataforseo">DataForSEO SERP</option>
+                    <option value="brightdata" disabled>BrightData SERP (Not Implemented / Coming Soon)</option>
                   </select>
                 </div>
               </div>
@@ -2364,6 +2425,8 @@
                   <select id="settingKeywordProvider" class="form-control">
                     <option value="none">None (Crawl Heuristics Only)</option>
                     <option value="dataforseo">DataForSEO</option>
+                    <option value="semrush" disabled>Semrush Keywords (Not Implemented / Coming Soon)</option>
+                    <option value="ahrefs" disabled>Ahrefs Keywords (Not Implemented / Coming Soon)</option>
                   </select>
                 </div>
               </div>
@@ -2376,6 +2439,7 @@
                     <option value="semrush">Semrush API</option>
                     <option value="moz">Moz API</option>
                     <option value="dataforseo">DataForSEO Backlinks</option>
+                    <option value="majestic" disabled>Majestic (Not Implemented / Coming Soon)</option>
                   </select>
                 </div>
                 <div class="form-group">
@@ -2405,6 +2469,18 @@
     </global-footer>
   </div><!-- /#mainLayoutWrapper -->
 </div><!-- /#mainAppView -->
+
+  <!-- ─── Modal: Workflow Step Logs & Traces ───────────────────────────── -->
+  <div id="workflowLogsModal" class="modal-backdrop">
+    <div class="modal-content" style="max-width: 780px;">
+      <button class="modal-close" onclick="closeWorkflowLogsModal()"><i class="fa-solid fa-xmark"></i></button>
+      <h2 style="font-size: 1.3rem; font-weight: 700; margin-bottom: 0.5rem;"><i class="fa-solid fa-terminal" style="color: var(--primary);"></i> Pipeline Execution Trace</h2>
+      <p id="workflowLogsSubtitle" style="color: var(--secondary); font-size: 0.85rem; margin-bottom: 1.25rem;">Step-by-step node execution traces, duration, and payloads.</p>
+      <div id="workflowLogsContainer" style="max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem;">
+        <!-- Dynamic steps -->
+      </div>
+    </div>
+  </div>
 
   <!-- ─── Modal: New Audit ─────────────────────────────────────────────────── -->
   <div id="newAuditModal" class="modal-backdrop">

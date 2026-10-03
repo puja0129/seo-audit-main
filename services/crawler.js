@@ -29,6 +29,29 @@ const { runIssueEngine }       = require('./issueEngine');
 const { compareRawVsRendered } = require('./jsRenderer');
 const { analyzeAISearchReadiness } = require('./aiSearchService');
 
+// ─── Cancellation Registry ────────────────────────────────────────────────────
+// Maps auditId → true when a cancel has been requested.
+// Checked at every queue iteration so the crawl halts promptly.
+const _cancelledAudits = new Set();
+
+/**
+ * Request cancellation of a running crawl.
+ * Called by the cancel route AFTER setting DB status to 'cancelled'.
+ */
+function cancelCrawl(auditId) {
+  _cancelledAudits.add(auditId);
+}
+
+/** Check if a crawl has been cancelled. */
+function isCancelled(auditId) {
+  return _cancelledAudits.has(auditId);
+}
+
+/** Clean up after crawl finishes (success, fail, or cancel). */
+function _cleanupCancel(auditId) {
+  _cancelledAudits.delete(auditId);
+}
+
 // ─── SSRF Protection ──────────────────────────────────────────────────────────
 
 const BLOCKED_IP_RANGES = [
@@ -135,7 +158,7 @@ function isPrivateOrReservedIp(ipOrHost) {
 }
 
 function isBlockedUrl(urlStr, isLocalMode = false) {
-  if (isLocalMode || process.env.ALLOW_LOCAL_CRAWL === '1') return false;
+  if (isLocalMode) return false;
   try {
     const parsed = new URL(urlStr.startsWith('http') ? urlStr : `https://${urlStr}`);
     return isPrivateOrReservedIp(parsed.hostname);
@@ -392,6 +415,12 @@ async function runCrawl(auditId) {
   const audit  = db.prepare('SELECT * FROM audits WHERE id = ?').get(auditId);
   if (!audit) throw new Error(`Audit ${auditId} not found`);
 
+  // Guard: do not start if already cancelled before we even begin
+  if (isCancelled(auditId)) {
+    _cleanupCancel(auditId);
+    return;
+  }
+
   const settings    = getSettings();
   const maxPages    = audit.max_pages   || parseInt(settings.max_pages_default)   || 50;
   const maxDepth    = audit.max_depth   || parseInt(settings.max_depth_default)   || 5;
@@ -496,6 +525,17 @@ async function runCrawl(auditId) {
 
     // Process queue with concurrent workers
     while ((queue.length > 0 || !pool.idle) && pageCount < maxPages) {
+      // ── Cancellation check ────────────────────────────────────────────────
+      if (isCancelled(auditId)) {
+        console.log(`🛑 Audit ${auditId}: cancelled by user at page ${pageCount}`);
+        await Promise.allSettled(promises);
+        flushProgress(true);
+        if (typeof db.forceSave === 'function') db.forceSave();
+        _cleanupCancel(auditId);
+        // Status already set to 'cancelled' by the route handler
+        return;
+      }
+
       // Fill workers while queue has items and we haven't hit limits
       while (queue.length > 0 && pageCount < maxPages) {
         const item = queue.shift();
@@ -590,11 +630,14 @@ async function runCrawl(auditId) {
     }
 
     // ── Stage 6: SEO Rule Engine (on stored data) ───────────────────────────
+    // Check cancellation before each analysis stage
+    if (isCancelled(auditId)) return;
     db.prepare('UPDATE audits SET status = ?, current_stage = ?, current_activity = ? WHERE id = ?')
       .run('analyzing', 'Issue Detection', 'Running 50+ deterministic SEO rule checks across all crawled pages', auditId);
     await runIssueEngine(auditId);
 
     // ── Stage 7: Parallel analysis modules ─────────────────────────────────
+    if (isCancelled(auditId)) return;
     db.prepare('UPDATE audits SET current_stage = ?, current_activity = ? WHERE id = ?')
       .run('Scoring', 'Computing 11-category weighted SEO health scores', auditId);
     await calculateAuditScore(auditId);
@@ -629,9 +672,14 @@ async function runCrawl(auditId) {
       ? `Crawl limit (${maxPages} pages) reached. ${queue ? queue.length : 0} URLs discovered but not crawled.`
       : 'All crawl stages, scoring, and diagnostics finished successfully';
 
+    const discoveredCount = Math.max(visited.size, pageCount);
+    const analyzedCount = pageCount;
+    const skippedCount = Math.max(0, discoveredCount - analyzedCount);
+
     db.prepare(`UPDATE audits SET status = ?, current_stage = ?, current_activity = ?,
+      pages_discovered = ?, pages_analyzed = ?, pages_skipped = ?,
       finished_at = ? WHERE id = ?`)
-      .run(finalStatus, finalStage, finalMsg, new Date().toISOString(), auditId);
+      .run(finalStatus, finalStage, finalMsg, discoveredCount, analyzedCount, skippedCount, new Date().toISOString(), auditId);
 
     // Force-flush PureJsDatabase so 'completed' status is on disk immediately.
     if (typeof db.forceSave === 'function') db.forceSave();
@@ -640,9 +688,16 @@ async function runCrawl(auditId) {
 
   } catch (err) {
     console.error(`❌ Audit ${auditId} failed:`, err.message);
+    if (isCancelled(auditId)) {
+      // Cancelled during error — status already set by route
+      _cleanupCancel(auditId);
+      return;
+    }
     db.prepare(`UPDATE audits SET status = 'failed', error_message = ?,
       current_stage = 'Audit Failed', current_activity = ?, finished_at = ? WHERE id = ?`)
       .run(err.message, err.message, new Date().toISOString(), auditId);
+  } finally {
+    _cleanupCancel(auditId);
   }
 }
 
@@ -861,6 +916,8 @@ async function detectNearDuplicates(auditId) {
 
 module.exports = {
   runCrawl,
+  cancelCrawl,
+  isCancelled,
   fetchPage: fetchPageWithRedirects,
   fetchPageWithRedirects,
   normalizeUrl,

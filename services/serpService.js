@@ -190,6 +190,8 @@ async function runSERPAnalysis(auditId) {
         serpData = await fetchSerpAPI(kw, location, provider.apiKey);
       } else if (provider.name === 'dataforseo') {
         serpData = await fetchDataForSEOSERP(kw, location, provider.apiKey);
+      } else if (provider.name === 'brightdata') {
+        return { status: 'unavailable', reason: 'BrightData SERP integration is not implemented. Please use ValueSERP, SerpAPI, or DataForSEO.', data: null };
       }
 
       if (serpData) {

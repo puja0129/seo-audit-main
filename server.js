@@ -107,6 +107,7 @@ app.use('/api/settings', require('./routes/settings'));
 app.use('/api/ai', require('./routes/ai'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/content', require('./routes/content'));
+app.use('/api/automation', require('./routes/automation'));
 
 // Block direct public static report access
 app.all('/reports/*', (req, res) => {

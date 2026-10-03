@@ -133,6 +133,8 @@ async function runBacklinkAnalysis(auditId) {
       backlinkData = await fetchMozBacklinks(audit.domain, provider.apiKey);
     } else if (provider.name === 'dataforseo') {
       backlinkData = await fetchDataForSEOBacklinks(audit.domain, provider.apiKey);
+    } else if (provider.name === 'majestic') {
+      return { status: 'unavailable', reason: 'Majestic API integration is not implemented. Please use Ahrefs, Moz, or DataForSEO.', provider: provider.name };
     } else {
       return { status: 'unavailable', reason: `Provider "${provider.name}" integration pending configuration.` };
     }
@@ -160,11 +162,26 @@ async function runBacklinkAnalysis(auditId) {
       '__summary__'
     );
 
-    // Store summary as audit metadata
-    db.prepare('UPDATE audits SET backlink_summary = ? WHERE id = ?').run(
-      JSON.stringify({ ...backlinkData, checkedAt: new Date().toISOString() }),
-      auditId
-    );
+    // Store summary in ai_insights table (schema-safe across both SQLite and PureJsDatabase)
+    try {
+      db.prepare("DELETE FROM ai_insights WHERE audit_id = ? AND insight_type = 'backlink_summary'").run(auditId);
+      db.prepare(`INSERT INTO ai_insights (audit_id, insight_type, category, title, summary, detail)
+        VALUES (?, 'backlink_summary', 'backlinks', 'Backlink Profile Summary', ?, ?)`).run(
+        auditId,
+        `Discovered ${backlinkData.totalBacklinks || 0} backlinks across ${backlinkData.referringDomains || 0} referring domains`,
+        JSON.stringify({ ...backlinkData, checkedAt: new Date().toISOString() })
+      );
+    } catch (e) {
+      console.warn('ai_insights backlink summary save warning:', e.message);
+    }
+
+    // Also update audits table for backward compatibility if column exists
+    try {
+      db.prepare('UPDATE audits SET backlink_summary = ? WHERE id = ?').run(
+        JSON.stringify({ ...backlinkData, checkedAt: new Date().toISOString() }),
+        auditId
+      );
+    } catch {}
   } catch {}
 
   // Generate SEO issues if backlinks data supports it
@@ -264,8 +281,16 @@ async function analyzeBacklinkGap(auditId, competitorDomains) {
   const aiSettings = db.prepare("SELECT value FROM settings WHERE key = 'ai_enabled'").get();
   let aiGapAnalysis = null;
   if (aiSettings?.value === '1' && results.length > 0) {
-    const summaryRow = db.prepare('SELECT backlink_summary FROM audits WHERE id = ?').get(auditId);
-    const ownData = summaryRow?.backlink_summary ? JSON.parse(summaryRow.backlink_summary) : {};
+    let ownData = {};
+    try {
+      const insight = db.prepare("SELECT detail FROM ai_insights WHERE audit_id = ? AND insight_type = 'backlink_summary'").get(auditId);
+      if (insight?.detail) {
+        ownData = JSON.parse(insight.detail);
+      } else {
+        const summaryRow = db.prepare('SELECT backlink_summary FROM audits WHERE id = ?').get(auditId);
+        if (summaryRow?.backlink_summary) ownData = JSON.parse(summaryRow.backlink_summary);
+      }
+    } catch {}
     const prompt = `Analyze this backlink data. Do NOT invent any numbers not provided.
 
 Our domain: ${audit.domain}
@@ -283,9 +308,15 @@ Return JSON: { "gap_analysis": "2-3 sentence summary", "opportunities": ["specif
 function getBacklinkSummary(auditId) {
   const db = getDB();
   try {
+    const insight = db.prepare("SELECT detail FROM ai_insights WHERE audit_id = ? AND insight_type = 'backlink_summary'").get(auditId);
+    if (insight?.detail) {
+      return { available: true, ...JSON.parse(insight.detail) };
+    }
     const audit = db.prepare('SELECT backlink_summary FROM audits WHERE id = ?').get(auditId);
-    if (!audit?.backlink_summary) return { available: false, reason: 'No backlink data collected. Configure a backlink provider in Settings.' };
-    return { available: true, ...JSON.parse(audit.backlink_summary) };
+    if (audit?.backlink_summary) {
+      return { available: true, ...JSON.parse(audit.backlink_summary) };
+    }
+    return { available: false, reason: 'No backlink data collected. Configure a backlink provider in Settings.' };
   } catch { return { available: false }; }
 }
 

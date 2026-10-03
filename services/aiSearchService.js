@@ -31,40 +31,83 @@ const AI_BOTS = [
 
 /**
  * Checks robots.txt permission for a specific user agent.
+ *
+ * Correct precedence:
+ *   1. If an explicit rule block exists for the specific bot → use it (ignore wildcard)
+ *   2. If no specific bot rule → apply wildcard (*) rule
+ *   3. Neither → default ALLOW
+ *
+ * Within a block, Allow: / overrides Disallow: /.
  */
 function checkBotRobotsAccess(robotsContent, botName) {
   if (!robotsContent) return { allowed: true, rule: 'default_allow' };
 
-  const lines = robotsContent.split('\n').map(l => l.trim().toLowerCase());
-  let inBotBlock = false;
-  let inWildcardBlock = false;
-  let botDisallowed = false;
-  let wildcardDisallowed = false;
+  const botNameLower = botName.toLowerCase();
+  const lines = robotsContent.split('\n');
 
-  for (const line of lines) {
-    if (line.startsWith('user-agent:')) {
-      const ua = line.replace('user-agent:', '').trim();
-      inBotBlock = ua === botName.toLowerCase();
-      inWildcardBlock = ua === '*';
-    } else if (line.startsWith('disallow:') && (inBotBlock || inWildcardBlock)) {
-      const path = line.replace('disallow:', '').trim();
-      if (path === '/' || path === '/*') {
-        if (inBotBlock) botDisallowed = true;
-        if (inWildcardBlock) wildcardDisallowed = true;
+  // Parse into { agent -> { disallowRoot, allowRoot } }
+  const blocks = {};
+  let currentAgents = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) {
+      if (!line) currentAgents = []; // blank line ends current block
+      continue;
+    }
+    const lower = line.toLowerCase();
+
+    if (lower.startsWith('user-agent:')) {
+      const ua = lower.replace('user-agent:', '').trim();
+      if (!blocks[ua]) blocks[ua] = { disallowRoot: false, allowRoot: false, hasRule: false };
+      currentAgents = [ua];
+      blocks[ua].hasRule = true;
+    } else if (lower.startsWith('disallow:') && currentAgents.length > 0) {
+      const p = lower.replace('disallow:', '').trim();
+      if (p === '/' || p === '/*' || p === '') {
+        for (const agent of currentAgents) {
+          if (!blocks[agent]) blocks[agent] = { disallowRoot: false, allowRoot: false, hasRule: true };
+          // Empty Disallow means allow everything — don't mark as disallowed
+          if (p !== '') blocks[agent].disallowRoot = true;
+        }
       }
-    } else if (line.startsWith('allow:') && inBotBlock) {
-      const path = line.replace('allow:', '').trim();
-      if (path === '/' || path === '/*') {
-        botDisallowed = false;
+    } else if (lower.startsWith('allow:') && currentAgents.length > 0) {
+      const p = lower.replace('allow:', '').trim();
+      if (p === '/' || p === '/*' || p === '') {
+        for (const agent of currentAgents) {
+          if (!blocks[agent]) blocks[agent] = { disallowRoot: false, allowRoot: false, hasRule: true };
+          blocks[agent].allowRoot = true;
+        }
       }
     }
   }
 
-  const allowed = !botDisallowed && !(wildcardDisallowed && !botDisallowed);
-  return {
-    allowed,
-    rule: botDisallowed ? `Disallowed specifically for ${botName}` : (wildcardDisallowed ? 'Disallowed by wildcard (*)' : 'Allowed')
-  };
+  const specificBlock = blocks[botNameLower];
+  const wildcardBlock = blocks['*'];
+
+  // Specific rule takes full precedence over wildcard
+  if (specificBlock && specificBlock.hasRule) {
+    const blocked = specificBlock.disallowRoot && !specificBlock.allowRoot;
+    return {
+      allowed: !blocked,
+      rule: blocked
+        ? `Disallowed specifically for ${botName}`
+        : `Allowed — explicit rule found for ${botName}`
+    };
+  }
+
+  // Fall back to wildcard
+  if (wildcardBlock && wildcardBlock.hasRule) {
+    const blocked = wildcardBlock.disallowRoot && !wildcardBlock.allowRoot;
+    return {
+      allowed: !blocked,
+      rule: blocked
+        ? `Disallowed by wildcard (*) — no specific rule for ${botName}`
+        : `Allowed by wildcard (*) — no specific rule for ${botName}`
+    };
+  }
+
+  return { allowed: true, rule: `Allowed (no rules found for ${botName} or *)` };
 }
 
 const { getDB } = require('../database/init');

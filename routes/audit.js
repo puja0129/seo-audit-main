@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const uuidv4 = () => crypto.randomUUID();
 const { URL } = require('url');
 const { getDB } = require('../database/init');
-const { runCrawl, isBlockedUrl } = require('../services/crawler');
+const { runCrawl, isBlockedUrl, cancelCrawl } = require('../services/crawler');
 const { runAIAnalysis } = require('../services/aiAnalyzer');
 const { buildNormalizedAudit } = require('../services/auditModel');
 const { compareAudits } = require('../services/historyService');
@@ -339,6 +339,9 @@ router.get('/:id', requireAuth, (req, res) => {
       success: true,
       audit: {
         ...audit,
+        pages_discovered: Math.max(audit.pages_discovered || 0, audit.pages_analyzed || 0),
+        pages_skipped: audit.pages_skipped != null ? audit.pages_skipped : Math.max(0, (audit.pages_discovered || 0) - (audit.pages_analyzed || 0)),
+        crawl_coverage: (audit.pages_discovered || 0) > 0 ? Math.min(100, Math.round(((audit.pages_analyzed || 0) / audit.pages_discovered) * 100)) : 100,
         indexable_pages_count: indexableCount,
         perf_score_source: perfScoreSource
       },
@@ -392,10 +395,13 @@ router.get('/:id/progress', requireAuth, (req, res) => {
       COUNT(*) as total
       FROM seo_issues WHERE audit_id = ?`).get(req.params.id) || {};
 
-    // Calculate real progress percentage
+    // Calculate real progress percentage and coverage
     const maxPg  = audit.max_pages || 50;
-    const crawled = pageCounts.analyzed || 0;
-    const discovered = audit.pages_discovered || 0;
+    const crawled = pageCounts.analyzed || audit.pages_analyzed || 0;
+    const discovered = Math.max(audit.pages_discovered || 0, crawled);
+    const pagesSkipped = audit.pages_skipped != null ? audit.pages_skipped : Math.max(0, discovered - crawled);
+    const crawlCoverage = discovered > 0 ? Math.min(100, Math.round((crawled / discovered) * 100)) : 100;
+
     let progressPct = 0;
     if (audit.status === 'completed' || audit.status === 'partial') {
       progressPct = 100;
@@ -419,6 +425,10 @@ router.get('/:id/progress', requireAuth, (req, res) => {
       success: true,
       progress: {
         ...audit,
+        pages_discovered: discovered,
+        pages_analyzed: crawled,
+        pages_skipped: pagesSkipped,
+        crawl_coverage: crawlCoverage,
         progress_percent: progressPct,
         elapsed_ms: elapsedMs,
         estimated_remaining_ms: estimatedRemainingMs,
@@ -432,14 +442,14 @@ router.get('/:id/progress', requireAuth, (req, res) => {
   }
 });
 
-// POST /api/audits/:id/cancel - Cancel a running audit
+// POST /api/audits/:id/cancel - Cancel a running audit (actually stops the crawler)
 router.post('/:id/cancel', requireAuth, (req, res) => {
   try {
     const access = checkAuditAccess(req.params.id, req.user);
     if (!access.allowed) return res.status(access.status).json({ error: access.error });
 
     const db = getDB();
-    const audit = db.prepare('SELECT status FROM audits WHERE id = ?').get(req.params.id);
+    const audit = db.prepare('SELECT status, user_id FROM audits WHERE id = ?').get(req.params.id);
     if (!audit) return res.status(404).json({ error: 'Audit not found' });
 
     const cancellable = ['crawling', 'pending', 'analyzing', 'queued'];
@@ -447,11 +457,33 @@ router.post('/:id/cancel', requireAuth, (req, res) => {
       return res.status(400).json({ error: `Audit cannot be cancelled in '${audit.status}' status` });
     }
 
-    db.prepare(`UPDATE audits SET status = 'cancelled', current_stage = 'Cancelled',
-      current_activity = 'Audit cancelled by user', finished_at = ? WHERE id = ?`)
-      .run(new Date().toISOString(), req.params.id);
+    // 1. Mark DB status as cancelled (crawler checks this)
+    db.prepare(`UPDATE audits SET status = 'cancelling', current_stage = 'Cancelling',
+      current_activity = 'Cancellation requested — stopping crawler workers' WHERE id = ?`)
+      .run(req.params.id);
 
-    res.json({ success: true, message: 'Audit cancelled successfully' });
+    // 2. Signal the running crawl loop to stop
+    cancelCrawl(req.params.id);
+
+    // 3. Finalize status (the crawl loop will also set 'cancelled' but this covers race)
+    setTimeout(() => {
+      try {
+        const current = db.prepare('SELECT status FROM audits WHERE id = ?').get(req.params.id);
+        if (current && (current.status === 'cancelling' || current.status === 'crawling')) {
+          db.prepare(`UPDATE audits SET status = 'cancelled', current_stage = 'Cancelled',
+            current_activity = 'Audit cancelled by user', finished_at = ? WHERE id = ?`)
+            .run(new Date().toISOString(), req.params.id);
+          if (typeof db.forceSave === 'function') db.forceSave();
+        }
+      } catch {}
+    }, 2000);
+
+    // 4. Release audit lock so user can start a new audit
+    if (audit.user_id) {
+      try { releaseAuditLock(audit.user_id); } catch {}
+    }
+
+    res.json({ success: true, message: 'Cancellation signal sent — crawler will stop at next safe checkpoint' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -683,8 +715,15 @@ router.get('/:id/normalized', (req, res) => {
 });
 
 // GET /api/audits/compare/:id1/:id2 - Historical snapshot comparison & regression tracking
-router.get('/compare/:id1/:id2', (req, res) => {
+// Requires authentication + ownership of both audits (admin bypasses)
+router.get('/compare/:id1/:id2', requireAuth, (req, res) => {
   try {
+    const access1 = checkAuditAccess(req.params.id1, req.user);
+    if (!access1.allowed) return res.status(access1.status).json({ error: access1.error });
+
+    const access2 = checkAuditAccess(req.params.id2, req.user);
+    if (!access2.allowed) return res.status(access2.status).json({ error: access2.error });
+
     const comparison = compareAudits(req.params.id1, req.params.id2);
     res.json({ success: true, comparison });
   } catch (err) {
@@ -725,7 +764,7 @@ router.post('/:id/competitor-crawl', requireAuth, async (req, res) => {
     const access = checkAuditAccess(req.params.id, req.user);
     if (!access.allowed) return res.status(access.status).json({ error: access.error });
 
-    const { competitorUrl, maxPages } = req.body;
+    const { competitorUrl, maxPages, sync } = req.body;
     if (!competitorUrl) return res.status(400).json({ error: 'Competitor URL is required' });
 
     let parsedUrl;
@@ -750,11 +789,28 @@ router.post('/:id/competitor-crawl', requireAuth, async (req, res) => {
       req.user.id
     );
 
-    // Run quick crawl on competitor
-    await runCrawl(competitorAuditId);
+    // If caller explicitly requested sync mode (e.g. CLI or integration test), wait for completion
+    if (sync === true || req.query.sync === '1') {
+      await runCrawl(competitorAuditId);
+      const comparison = compareWithCompetitor(req.params.id, competitorAuditId);
+      return res.json({ success: true, competitorAuditId, comparison });
+    }
 
-    const comparison = compareWithCompetitor(req.params.id, competitorAuditId);
-    res.json({ success: true, competitorAuditId, comparison });
+    // Default: Run crawl asynchronously in background so HTTP response is non-blocking
+    (async () => {
+      try {
+        await runCrawl(competitorAuditId);
+      } catch (err) {
+        console.error(`[CompetitorCrawl] Error crawling ${competitorAuditId}:`, err.message);
+      }
+    })();
+
+    res.json({
+      success: true,
+      status: 'crawling',
+      competitorAuditId,
+      message: 'Competitor crawl started in background'
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

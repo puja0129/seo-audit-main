@@ -1,0 +1,1091 @@
+[
+  {
+    "id": "",
+    "text": "",
+    "location": "global",
+    "onclick": "hidePopupMessage()",
+    "handler": "hidePopupMessage",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "sidebarToggle",
+    "text": "",
+    "location": "mobile-appbar",
+    "onclick": "",
+    "handler": "",
+    "status": "NO_ONCLICK",
+    "details": ""
+  },
+  {
+    "id": "mobileThemeToggleBtn",
+    "text": "",
+    "location": "mobile-appbar",
+    "onclick": "toggleTheme()",
+    "handler": "toggleTheme",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "",
+    "location": "mobile-appbar",
+    "onclick": "openNewAuditModal()",
+    "handler": "openNewAuditModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "authThemeToggleBtn",
+    "text": "Light",
+    "location": "authPageView",
+    "onclick": "toggleTheme()",
+    "handler": "toggleTheme",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "tabBtnLogin",
+    "text": "Sign In",
+    "location": "authPageView",
+    "onclick": "switchAuthPageTab('login')",
+    "handler": "switchAuthPageTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "tabBtnRegister",
+    "text": "Create Account",
+    "location": "authPageView",
+    "onclick": "switchAuthPageTab('register')",
+    "handler": "switchAuthPageTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "",
+    "location": "authPageView",
+    "onclick": "togglePasswordVisibility('authPageLoginPassword', 'authPageLoginEye')",
+    "handler": "togglePasswordVisibility",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "authPageLoginBtn",
+    "text": "Sign In to Platform",
+    "location": "authPageView",
+    "onclick": "",
+    "handler": "",
+    "status": "FORM_SUBMIT",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "",
+    "location": "authPageView",
+    "onclick": "togglePasswordVisibility('authPageRegPassword', 'authPageRegEye')",
+    "handler": "togglePasswordVisibility",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "",
+    "location": "authPageView",
+    "onclick": "togglePasswordVisibility('authPageRegConfirm', 'authPageRegConfirmEye')",
+    "handler": "togglePasswordVisibility",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "authPageRegBtn",
+    "text": "Create Free Account",
+    "location": "authPageView",
+    "onclick": "",
+    "handler": "",
+    "status": "FORM_SUBMIT",
+    "details": ""
+  },
+  {
+    "id": "sidebarCloseBtn",
+    "text": "",
+    "location": "sidebar",
+    "onclick": "",
+    "handler": "",
+    "status": "CLOSE_CONTROL",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Sign In",
+    "location": "sidebar",
+    "onclick": "openAuthModal('login'); if (typeof closeSidebar === 'function') closeSidebar();",
+    "handler": "openAuthModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Register Free",
+    "location": "sidebar",
+    "onclick": "openAuthModal('register'); if (typeof closeSidebar === 'function') closeSidebar();",
+    "handler": "openAuthModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Sign Out",
+    "location": "sidebar",
+    "onclick": "handleLogout()",
+    "handler": "handleLogout",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "globalThemeToggleBtn",
+    "text": "Light",
+    "location": "topbar",
+    "onclick": "toggleTheme()",
+    "handler": "toggleTheme",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "New SEO Audit",
+    "location": "topbar",
+    "onclick": "openNewAuditModal()",
+    "handler": "openNewAuditModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "reanalyzeAiBtn",
+    "text": "Run AI Analysis",
+    "location": "topbar",
+    "onclick": "triggerAIAnalysis()",
+    "handler": "triggerAIAnalysis",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "editAuditBtn",
+    "text": "Edit",
+    "location": "topbar",
+    "onclick": "openEditAuditModal()",
+    "handler": "openEditAuditModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "rerunAuditBtn",
+    "text": "Re-run",
+    "location": "topbar",
+    "onclick": "rerunCurrentAudit()",
+    "handler": "rerunCurrentAudit",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "deleteAuditBtn",
+    "text": "Delete",
+    "location": "topbar",
+    "onclick": "deleteCurrentAudit()",
+    "handler": "deleteCurrentAudit",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Sign Out",
+    "location": "topbar",
+    "onclick": "handleLogout()",
+    "handler": "handleLogout",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "auditRetryBtn",
+    "text": "Retry Mission",
+    "location": "view-dashboard",
+    "onclick": "",
+    "handler": "",
+    "status": "NO_ONCLICK",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Return to Dashboard",
+    "location": "view-dashboard",
+    "onclick": "hideAuditOverlay(); navigate('dashboard');",
+    "handler": "hideAuditOverlay",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "modeBtnLive",
+    "text": "Live Website",
+    "location": "view-dashboard",
+    "onclick": "setAuditMode('live')",
+    "handler": "setAuditMode",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "modeBtnLocal",
+    "text": "Local Dev Server",
+    "location": "view-dashboard",
+    "onclick": "setAuditMode('local')",
+    "handler": "setAuditMode",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "quickAuditSubmitBtn",
+    "text": "START AUDIT",
+    "location": "view-dashboard",
+    "onclick": "",
+    "handler": "",
+    "status": "FORM_SUBMIT",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "example.com",
+    "location": "view-dashboard",
+    "onclick": "startSampleAudit('example.com')",
+    "handler": "startSampleAudit",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "wikipedia.org",
+    "location": "view-dashboard",
+    "onclick": "startSampleAudit('wikipedia.org')",
+    "handler": "startSampleAudit",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "localhost:3000",
+    "location": "view-dashboard",
+    "onclick": "startSampleAudit('http://localhost:3000')",
+    "handler": "startSampleAudit",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Refresh",
+    "location": "view-dashboard",
+    "onclick": "loadAudits()",
+    "handler": "loadAudits",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "dashTabStream",
+    "text": "Live Audit Activity",
+    "location": "view-dashboard",
+    "onclick": "switchDashLowerTab('stream')",
+    "handler": "switchDashLowerTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "dashTabUsers",
+    "text": "User Registrations",
+    "location": "view-dashboard",
+    "onclick": "switchDashLowerTab('users')",
+    "handler": "switchDashLowerTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "adminBtn-overview",
+    "text": "Overview",
+    "location": "view-admin",
+    "onclick": "switchAdminSubTab('overview')",
+    "handler": "switchAdminSubTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "adminBtn-users",
+    "text": "User Management",
+    "location": "view-admin",
+    "onclick": "switchAdminSubTab('users')",
+    "handler": "switchAdminSubTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "adminBtn-audits",
+    "text": "All SEO Audits",
+    "location": "view-admin",
+    "onclick": "switchAdminSubTab('audits')",
+    "handler": "switchAdminSubTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "adminBtn-reports",
+    "text": "Reports & PDFs",
+    "location": "view-admin",
+    "onclick": "switchAdminSubTab('reports')",
+    "handler": "switchAdminSubTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "adminBtn-ai",
+    "text": "AI Analysis",
+    "location": "view-admin",
+    "onclick": "switchAdminSubTab('ai')",
+    "handler": "switchAdminSubTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "adminBtn-activity",
+    "text": "System Activity",
+    "location": "view-admin",
+    "onclick": "switchAdminSubTab('activity')",
+    "handler": "switchAdminSubTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "View All",
+    "location": "view-admin",
+    "onclick": "switchAdminSubTab('audits')",
+    "handler": "switchAdminSubTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "View All",
+    "location": "view-admin",
+    "onclick": "switchAdminSubTab('users')",
+    "handler": "switchAdminSubTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Refresh",
+    "location": "view-admin",
+    "onclick": "loadAdminUsers()",
+    "handler": "loadAdminUsers",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Refresh",
+    "location": "view-admin",
+    "onclick": "loadAdminAudits()",
+    "handler": "loadAdminAudits",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Refresh",
+    "location": "view-admin",
+    "onclick": "loadAdminReports()",
+    "handler": "loadAdminReports",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Refresh",
+    "location": "view-admin",
+    "onclick": "loadAdminOverview()",
+    "handler": "loadAdminOverview",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Edit Details",
+    "location": "view-audit-overview",
+    "onclick": "openEditAuditModal()",
+    "handler": "openEditAuditModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Re-run Scan",
+    "location": "view-audit-overview",
+    "onclick": "rerunCurrentAudit()",
+    "handler": "rerunCurrentAudit",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "PDF",
+    "location": "view-audit-overview",
+    "onclick": "generatePDF()",
+    "handler": "generatePDF",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Delete Audit",
+    "location": "view-audit-overview",
+    "onclick": "deleteCurrentAudit()",
+    "handler": "deleteCurrentAudit",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "View All Issues",
+    "location": "view-audit-overview",
+    "onclick": "navigate('issues-engine')",
+    "handler": "navigate",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "serpTabDesktop",
+    "text": "Desktop",
+    "location": "view-audit-overview",
+    "onclick": "switchSerpView('desktop')",
+    "handler": "switchSerpView",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "serpTabMobile",
+    "text": "Mobile",
+    "location": "view-audit-overview",
+    "onclick": "switchSerpView('mobile')",
+    "handler": "switchSerpView",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Full AI Strategy",
+    "location": "view-audit-overview",
+    "onclick": "navigate('ai-intelligence')",
+    "handler": "navigate",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Review Blockers",
+    "location": "view-ai-intelligence",
+    "onclick": "navigate('issues-engine')",
+    "handler": "navigate",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Technical SEO",
+    "location": "view-site-health",
+    "onclick": "switchHealthTab('technical', this)",
+    "handler": "switchHealthTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "On-Page SEO",
+    "location": "view-site-health",
+    "onclick": "switchHealthTab('onpage', this)",
+    "handler": "switchHealthTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Content & Keywords",
+    "location": "view-site-health",
+    "onclick": "switchHealthTab('content', this)",
+    "handler": "switchHealthTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Indexability",
+    "location": "view-site-health",
+    "onclick": "switchHealthTab('indexability', this)",
+    "handler": "switchHealthTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Schema Markup",
+    "location": "view-site-health",
+    "onclick": "switchHealthTab('schema', this)",
+    "handler": "switchHealthTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Images",
+    "location": "view-site-health",
+    "onclick": "switchHealthTab('images', this)",
+    "handler": "switchHealthTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Robots & Sitemap",
+    "location": "view-site-health",
+    "onclick": "switchHealthTab('robots-sitemap', this)",
+    "handler": "switchHealthTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Core Web Vitals",
+    "location": "view-site-health",
+    "onclick": "switchHealthTab('pagespeed', this)",
+    "handler": "switchHealthTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "External Links & Duplication",
+    "location": "view-site-health",
+    "onclick": "switchHealthTab('externallinks', this)",
+    "handler": "switchHealthTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Why is my score low?",
+    "location": "view-ai-chat",
+    "onclick": "sendChatPrompt('Why is my SEO score low?')",
+    "handler": "sendChatPrompt",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Top 5 fixes",
+    "location": "view-ai-chat",
+    "onclick": "sendChatPrompt('What are the 5 most important fixes?')",
+    "handler": "sendChatPrompt",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Missing meta descriptions",
+    "location": "view-ai-chat",
+    "onclick": "sendChatPrompt('Show me pages missing meta descriptions')",
+    "handler": "sendChatPrompt",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Create dev task list",
+    "location": "view-ai-chat",
+    "onclick": "sendChatPrompt('Create a developer sprint task list')",
+    "handler": "sendChatPrompt",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "",
+    "location": "view-ai-chat",
+    "onclick": "",
+    "handler": "",
+    "status": "FORM_SUBMIT",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Run Keyword Research",
+    "location": "view-keywords-serp",
+    "onclick": "triggerKeywordResearch()",
+    "handler": "triggerKeywordResearch",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Map to Pages",
+    "location": "view-keywords-serp",
+    "onclick": "triggerKeywordMapping()",
+    "handler": "triggerKeywordMapping",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Run SERP Analysis",
+    "location": "view-keywords-serp",
+    "onclick": "triggerSERPAnalysis()",
+    "handler": "triggerSERPAnalysis",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "The SEO Chain (§19)",
+    "location": "view-content-studio",
+    "onclick": "switchStudioTab('chain', this)",
+    "handler": "switchStudioTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Prompt Library (§29)",
+    "location": "view-content-studio",
+    "onclick": "switchStudioTab('workflows', this)",
+    "handler": "switchStudioTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Content Machine (§17)",
+    "location": "view-content-studio",
+    "onclick": "switchStudioTab('machine', this)",
+    "handler": "switchStudioTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Content Refresh (§16)",
+    "location": "view-content-studio",
+    "onclick": "switchStudioTab('refresh', this)",
+    "handler": "switchStudioTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Search Intent (§8)",
+    "location": "view-content-studio",
+    "onclick": "switchStudioTab('intent', this)",
+    "handler": "switchStudioTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Run 13-Step Chain",
+    "location": "view-content-studio",
+    "onclick": "triggerSEOChain()",
+    "handler": "triggerSEOChain",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Close",
+    "location": "view-content-studio",
+    "onclick": "document.getElementById('workflowResultContainer').style.display='none'",
+    "handler": "getElementById",
+    "status": "DEAD_BUTTON_NO_HANDLER",
+    "details": "Function getElementById not found in app.js"
+  },
+  {
+    "id": "",
+    "text": "Generate Content Brief",
+    "location": "view-content-studio",
+    "onclick": "triggerContentBrief()",
+    "handler": "triggerContentBrief",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Generate Content Draft",
+    "location": "view-content-studio",
+    "onclick": "triggerContentDraft()",
+    "handler": "triggerContentDraft",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Run SEO Quality Check",
+    "location": "view-content-studio",
+    "onclick": "triggerSEOQualityCheck()",
+    "handler": "triggerSEOQualityCheck",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Analyze Content Refresh",
+    "location": "view-content-studio",
+    "onclick": "triggerContentRefresh()",
+    "handler": "triggerContentRefresh",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Classify All Pages",
+    "location": "view-content-studio",
+    "onclick": "triggerClassifyAllIntents()",
+    "handler": "triggerClassifyAllIntents",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Fetch Live Backlinks",
+    "location": "view-backlinks",
+    "onclick": "triggerLiveBacklinkAnalysis()",
+    "handler": "triggerLiveBacklinkAnalysis",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Competitor Link Gap",
+    "location": "view-backlinks",
+    "onclick": "openBacklinkGapModal()",
+    "handler": "openBacklinkGapModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Configure Backlink Provider in Settings",
+    "location": "view-backlinks",
+    "onclick": "navigate('settings')",
+    "handler": "navigate",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Close",
+    "location": "view-backlinks",
+    "onclick": "document.getElementById('backlinkGapCard').style.display='none'",
+    "handler": "getElementById",
+    "status": "DEAD_BUTTON_NO_HANDLER",
+    "details": "Function getElementById not found in app.js"
+  },
+  {
+    "id": "",
+    "text": "Analyze Link Gap",
+    "location": "view-backlinks",
+    "onclick": "runBacklinkGapAnalysis()",
+    "handler": "runBacklinkGapAnalysis",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "genPdfBtn",
+    "text": "Generate & Download PDF",
+    "location": "view-reports",
+    "onclick": "generatePDF()",
+    "handler": "generatePDF",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "genExcelBtn",
+    "text": "Export Excel (.xlsx)",
+    "location": "view-reports",
+    "onclick": "generateExcel()",
+    "handler": "generateExcel",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "CSV",
+    "location": "view-reports",
+    "onclick": "exportTasks('csv')",
+    "handler": "exportTasks",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "JSON",
+    "location": "view-reports",
+    "onclick": "exportTasks('json')",
+    "handler": "exportTasks",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Export Normalized JSON",
+    "location": "view-reports",
+    "onclick": "exportNormalizedJson()",
+    "handler": "exportNormalizedJson",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "compCrawlBtn",
+    "text": "Compare",
+    "location": "view-competitor",
+    "onclick": "crawlAndCompareCompetitor()",
+    "handler": "crawlAndCompareCompetitor",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Compare Snapshots",
+    "location": "view-history",
+    "onclick": "runHistoryComparisonFromUi()",
+    "handler": "runHistoryComparisonFromUi",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "settingsThemeBtnLight",
+    "text": "☀️ Light Mode",
+    "location": "view-settings",
+    "onclick": "applyTheme('light')",
+    "handler": "applyTheme",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "settingsThemeBtnDark",
+    "text": "🌙 Dark Mode",
+    "location": "view-settings",
+    "onclick": "applyTheme('dark')",
+    "handler": "applyTheme",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Save Credentials",
+    "location": "view-settings",
+    "onclick": "",
+    "handler": "",
+    "status": "FORM_SUBMIT",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Test Connection",
+    "location": "view-settings",
+    "onclick": "testAiConnection()",
+    "handler": "testAiConnection",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Save Platform Settings",
+    "location": "view-settings",
+    "onclick": "",
+    "handler": "",
+    "status": "FORM_SUBMIT",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Save Provider Configuration",
+    "location": "view-settings",
+    "onclick": "",
+    "handler": "",
+    "status": "FORM_SUBMIT",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "",
+    "location": "newAuditModal",
+    "onclick": "closeNewAuditModal()",
+    "handler": "closeNewAuditModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Cancel",
+    "location": "newAuditModal",
+    "onclick": "closeNewAuditModal()",
+    "handler": "closeNewAuditModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Launch Crawler & AI",
+    "location": "newAuditModal",
+    "onclick": "",
+    "handler": "",
+    "status": "FORM_SUBMIT",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "",
+    "location": "editAuditModal",
+    "onclick": "closeEditAuditModal()",
+    "handler": "closeEditAuditModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Cancel",
+    "location": "editAuditModal",
+    "onclick": "closeEditAuditModal()",
+    "handler": "closeEditAuditModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Save Changes",
+    "location": "editAuditModal",
+    "onclick": "",
+    "handler": "",
+    "status": "FORM_SUBMIT",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "",
+    "location": "categoryDetailModal",
+    "onclick": "closeCategoryModal()",
+    "handler": "closeCategoryModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Close",
+    "location": "categoryDetailModal",
+    "onclick": "closeCategoryModal()",
+    "handler": "closeCategoryModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "catModalFilterBtn",
+    "text": "Open Full Issues in Engine",
+    "location": "categoryDetailModal",
+    "onclick": "filterIssuesByCategoryFromModal()",
+    "handler": "filterIssuesByCategoryFromModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "",
+    "location": "pageInspectorModal",
+    "onclick": "closePageInspector()",
+    "handler": "closePageInspector",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Metadata & Headings",
+    "location": "pageInspectorModal",
+    "onclick": "switchInspectorTab('metadata', this)",
+    "handler": "switchInspectorTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "AI Content & Meta Generator",
+    "location": "pageInspectorModal",
+    "onclick": "switchInspectorTab('ai-generator', this)",
+    "handler": "switchInspectorTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Images & Links",
+    "location": "pageInspectorModal",
+    "onclick": "switchInspectorTab('images-links', this)",
+    "handler": "switchInspectorTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "Schema Markup",
+    "location": "pageInspectorModal",
+    "onclick": "switchInspectorTab('schema', this)",
+    "handler": "switchInspectorTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "",
+    "text": "",
+    "location": "authModal",
+    "onclick": "closeAuthModal()",
+    "handler": "closeAuthModal",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "authTabLogin",
+    "text": "Sign In",
+    "location": "authModal",
+    "onclick": "switchAuthTab('login')",
+    "handler": "switchAuthTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "authTabRegister",
+    "text": "Register Free",
+    "location": "authModal",
+    "onclick": "switchAuthTab('register')",
+    "handler": "switchAuthTab",
+    "status": "HANDLER_DEFINED",
+    "details": ""
+  },
+  {
+    "id": "loginSubmitBtn",
+    "text": "Sign In",
+    "location": "authModal",
+    "onclick": "",
+    "handler": "",
+    "status": "FORM_SUBMIT",
+    "details": ""
+  },
+  {
+    "id": "registerSubmitBtn",
+    "text": "Create Account",
+    "location": "authModal",
+    "onclick": "",
+    "handler": "",
+    "status": "FORM_SUBMIT",
+    "details": ""
+  }
+]
