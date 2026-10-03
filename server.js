@@ -147,6 +147,17 @@ if (require.main === module) {
     console.log(`🗄️  Database engine: ${getDbEngineLabel()}`);
     console.log(`🔐 Admin: http://localhost:${PORT}/api/admin/users\n`);
   });
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`\n❌ Error: Port ${PORT} is already in use by another process.`);
+      console.error(`💡 Suggestion: Either stop the other process running on port ${PORT}, or start with another port:\n   PORT=${Number(PORT) + 1} npm run dev\n`);
+    } else {
+      console.error('Server startup error:', err.message);
+    }
+    process.exit(1);
+  });
+
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 66000;
 }
