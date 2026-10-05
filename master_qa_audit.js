@@ -662,8 +662,11 @@ async function runMasterQA() {
       headers: { Authorization: `Bearer ${adminToken}` },
       validateStatus: () => true
     });
+    await new Promise(r => setTimeout(r, 300));
+    db.lastLoadedMtime = 0;
+    db.load();
     const checkUser = db.prepare('SELECT audit_used, audit_status FROM users WHERE id = ?').get(normalUser1Id);
-    record('AdminControls', 'Admin Reset User Audit Usage', res.status === 200 && checkUser.audit_used === 0 && checkUser.audit_status === 'available');
+    record('AdminControls', 'Admin Reset User Audit Usage', res.status === 200 && checkUser && checkUser.audit_used === 0 && checkUser.audit_status === 'available');
   } catch (e) {
     record('AdminControls', 'Admin Reset User Audit Usage', false, e.message, 'High');
   }
@@ -674,8 +677,11 @@ async function runMasterQA() {
       headers: { Authorization: `Bearer ${adminToken}` },
       validateStatus: () => true
     });
+    await new Promise(r => setTimeout(r, 300));
+    db.lastLoadedMtime = 0;
+    db.load();
     const checkDevices = db.prepare('SELECT COUNT(*) as cnt FROM user_devices WHERE user_id = ?').get(normalUser1Id);
-    record('AdminControls', 'Admin Reset User Device Binding', res.status === 200 && checkDevices.cnt === 0);
+    record('AdminControls', 'Admin Reset User Device Binding', res.status === 200 && checkDevices && checkDevices.cnt === 0);
   } catch (e) {
     record('AdminControls', 'Admin Reset User Device Binding', false, e.message, 'High');
   }
@@ -732,6 +738,9 @@ async function runMasterQA() {
       `Success: ${successCount}, Blocked: ${blockedCount}`);
 
     // Verify DB integrity
+    await new Promise(r => setTimeout(r, 300));
+    db.lastLoadedMtime = 0;
+    db.load();
     const dbRaceUser = db.prepare('SELECT audit_used, audit_limit, audit_status FROM users WHERE id = ?').get(raceUserId);
     record('RaceConditions', 'Database Audit Usage is exactly 1 (not 2, 3, 4, or 5)',
       dbRaceUser && dbRaceUser.audit_used === 1,

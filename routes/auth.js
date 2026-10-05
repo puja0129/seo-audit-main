@@ -64,6 +64,9 @@ router.post('/register', (req, res) => {
       res.cookie(SESSION_COOKIE_NAME, result.token, COOKIE_OPTIONS);
     }
 
+    const db = getDB();
+    if (db.forceSave) db.forceSave();
+
     res.json({
       success: true,
       message: 'Account created successfully',
@@ -118,6 +121,9 @@ router.post('/login', (req, res) => {
     if (result.token) {
       res.cookie(SESSION_COOKIE_NAME, result.token, COOKIE_OPTIONS);
     }
+
+    const db = getDB();
+    if (db.forceSave) db.forceSave();
 
     res.json({
       success: true,

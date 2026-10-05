@@ -321,6 +321,7 @@ function validateDeviceForAudit(userId, incomingDeviceToken) {
 function resetUserDevice(userId) {
   const db = getDB();
   db.prepare('DELETE FROM user_devices WHERE user_id = ?').run(userId);
+  if (db.forceSave) db.forceSave();
 }
 
 // ─── Audit Lock Management ───────────────────────────────────────────────────
@@ -345,6 +346,7 @@ function claimAuditSlot(userId) {
   // ADMINISTRATOR: UNLIMITED AUDITS & UNRESTRICTED PARALLEL TESTING
   if (user.role === 'admin') {
     db.prepare('UPDATE users SET audit_used = audit_used + 1, audit_status = ? WHERE id = ?').run('available', userId);
+    if (db.forceSave) db.forceSave();
     return { success: true, reason: 'ok' };
   }
 
@@ -377,6 +379,7 @@ function claimAuditSlot(userId) {
     return { success: false, reason: 'alreadyUsed' };
   }
 
+  if (db.forceSave) db.forceSave();
   // Successfully claimed slot — caller must call releaseAuditLock(userId) when done/failed
   return { success: true, reason: 'ok' };
 }
@@ -403,6 +406,7 @@ function lockUserAudit(userId) {
     db.prepare('UPDATE users SET audit_status = ?, audit_completed_at = ? WHERE id = ?').run(
       'available', now, userId
     );
+    if (db.forceSave) db.forceSave();
     releaseAuditLock(userId);
     return;
   }
@@ -411,6 +415,7 @@ function lockUserAudit(userId) {
   db.prepare('UPDATE users SET audit_status = ?, audit_completed_at = ? WHERE id = ?').run(
     'locked', now, userId
   );
+  if (db.forceSave) db.forceSave();
   releaseAuditLock(userId);
 }
 
@@ -422,6 +427,7 @@ function resetUserAudit(userId) {
   db.prepare('UPDATE users SET audit_used = ?, audit_status = ?, audit_completed_at = ? WHERE id = ?').run(
     0, 'available', null, userId
   );
+  if (db.forceSave) db.forceSave();
 }
 
 // ─── Session & Auth Middleware ───────────────────────────────────────────────

@@ -101,7 +101,7 @@ class PureJsDatabase {
       fs.writeFileSync(this.filePath, JSON.stringify({
         tables: this.tables,
         autoIncrement: this.autoIncrement
-      }, null, 2), 'utf8');
+      }), 'utf8');
       if (fs.existsSync(this.filePath)) {
         this.lastLoadedMtime = fs.statSync(this.filePath).mtimeMs;
       }
@@ -561,94 +561,140 @@ function escapeRegex(string) {
   return String(string).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function evaluateSinglePart(row, trimmed, getNextParam) {
+  // IS NULL / IS NOT NULL
+  if (/\bIS\s+NULL\b/i.test(trimmed)) {
+    const col = trimmed.split(/\s+/)[0].replace(/^[a-zA-Z0-9_]+\./, '');
+    return row[col] === null || row[col] === undefined;
+  }
+  if (/\bIS\s+NOT\s+NULL\b/i.test(trimmed)) {
+    const col = trimmed.split(/\s+/)[0].replace(/^[a-zA-Z0-9_]+\./, '');
+    return row[col] !== null && row[col] !== undefined;
+  }
+
+  // 1. col LIKE ?
+  if (/\bLIKE\s+\?/i.test(trimmed)) {
+    const col = trimmed.split(/\s+/)[0].replace(/^[a-zA-Z0-9_]+\./, '');
+    const pattern = String(getNextParam() ?? '');
+    const val = String(row[col] || '');
+    const escapedPattern = escapeRegex(pattern).replace(/%/g, '.*').replace(/_/g, '.');
+    const regex = new RegExp('^' + escapedPattern + '$', 'i');
+    return regex.test(val);
+  }
+
+  // 2. col LIKE 'literal'
+  if (/\bLIKE\s+'([^']+)'/i.test(trimmed)) {
+    const match = trimmed.match(/([a-zA-Z0-9_.]+)\s+LIKE\s+'([^']+)'/i);
+    const col = match[1].replace(/^[a-zA-Z0-9_]+\./, '');
+    const pattern = match[2];
+    const val = String(row[col] || '');
+    const escapedPattern = escapeRegex(pattern).replace(/%/g, '.*').replace(/_/g, '.');
+    const regex = new RegExp('^' + escapedPattern + '$', 'i');
+    return regex.test(val);
+  }
+
+  // 3. col IN ('a','b')
+  if (/\bIN\s*\(([^)]+)\)/i.test(trimmed)) {
+    const match = trimmed.match(/([a-zA-Z0-9_.]+)\s+IN\s*\(([^)]+)\)/i);
+    const col = match[1].replace(/^[a-zA-Z0-9_]+\./, '');
+    const rawList = match[2].split(',').map(s => stripQuotes(s.trim()));
+    const rowVal = String(row[col] || '');
+    return rawList.some(item => String(item) === rowVal);
+  }
+
+  // 4. col = ?
+  if (/=\s*\?/i.test(trimmed)) {
+    let col = trimmed.split('=')[0].trim().replace(/^[a-zA-Z0-9_]+\./, '');
+    const targetVal = getNextParam();
+    let rowVal = row[col];
+    const lowerMatch = col.match(/^LOWER\((.+)\)$/i);
+    if (lowerMatch) {
+      col = lowerMatch[1].trim().replace(/^[a-zA-Z0-9_]+\./, '');
+      rowVal = row[col] ? String(row[col]).toLowerCase() : '';
+    }
+    return String(rowVal ?? '') === String(targetVal ?? '');
+  }
+
+  // 5. col = literal
+  if (/=\s*[^?]/i.test(trimmed)) {
+    const parts = trimmed.split('=').map(p => p.trim());
+    const col = parts[0].replace(/^[a-zA-Z0-9_]+\./, '');
+    const targetVal = stripQuotes(parts[1]);
+    return String(row[col] ?? '') === String(targetVal ?? '');
+  }
+
+  // 6. http_status > 0
+  if (/http_status\s*>\s*0/i.test(trimmed)) {
+    return !!(row.http_status && row.http_status > 0);
+  }
+
+  // 7. created_at >= ?
+  if (/>=\s*\?/i.test(trimmed)) {
+    const col = trimmed.split('>=')[0].trim().replace(/^[a-zA-Z0-9_]+\./, '');
+    const targetVal = getNextParam();
+    return !!(row[col] && new Date(row[col]) >= new Date(targetVal));
+  }
+
+  // 8. audit_used < audit_limit
+  if (/([a-zA-Z0-9_]+)\s*<\s*([a-zA-Z0-9_]+)/i.test(trimmed)) {
+    const match = trimmed.match(/([a-zA-Z0-9_]+)\s*<\s*([a-zA-Z0-9_]+)/i);
+    if (match) {
+      const leftVal = parseInt(row[match[1]] || 0, 10);
+      const rightVal = parseInt(row[match[2]] || 0, 10);
+      return leftVal < rightVal;
+    }
+  }
+
+  return true;
+}
+
 function evaluateWhere(row, whereStr, params = []) {
   let paramIndex = 0;
-  const conds = whereStr.split(/\s+AND\s+/i);
+  const getNextParam = () => params[paramIndex++];
+
+  // Split on top-level AND (ignoring AND inside parentheses)
+  const conds = [];
+  let depth = 0;
+  let cur = '';
+  for (let i = 0; i < whereStr.length; i++) {
+    const char = whereStr[i];
+    if (char === '(') depth++;
+    else if (char === ')') depth--;
+
+    if (depth === 0 && whereStr.substring(i, i + 5).toUpperCase() === ' AND ') {
+      conds.push(cur.trim());
+      cur = '';
+      i += 4; // skip ' AND'
+      continue;
+    }
+    cur += char;
+  }
+  if (cur.trim()) conds.push(cur.trim());
 
   for (const cond of conds) {
     const trimmed = cond.trim();
 
-    // 1. col LIKE ?
-    if (/\bLIKE\s+\?/i.test(trimmed)) {
-      const col = trimmed.split(/\s+/)[0].replace(/^[a-zA-Z0-9_]+\./, '');
-      const pattern = String(params[paramIndex++] ?? '');
-      const val = String(row[col] || '');
-      const escapedPattern = escapeRegex(pattern).replace(/%/g, '.*').replace(/_/g, '.');
-      const regex = new RegExp('^' + escapedPattern + '$', 'i');
-      if (!regex.test(val)) return false;
-      continue;
-    }
+    // Check parenthesized OR condition e.g. (status = 'open' OR status IS NULL)
+    const parenMatch = trimmed.match(/^\((.+)\)$/);
+    const inner = parenMatch ? parenMatch[1].trim() : trimmed;
 
-    // 2. col LIKE 'literal'
-    if (/\bLIKE\s+'([^']+)'/i.test(trimmed)) {
-      const match = trimmed.match(/([a-zA-Z0-9_.]+)\s+LIKE\s+'([^']+)'/i);
-      const col = match[1].replace(/^[a-zA-Z0-9_]+\./, '');
-      const pattern = match[2];
-      const val = String(row[col] || '');
-      const escapedPattern = escapeRegex(pattern).replace(/%/g, '.*').replace(/_/g, '.');
-      const regex = new RegExp('^' + escapedPattern + '$', 'i');
-      if (!regex.test(val)) return false;
-      continue;
-    }
-
-    // 3. col IN ('a','b')
-    if (/\bIN\s*\(([^)]+)\)/i.test(trimmed)) {
-      const match = trimmed.match(/([a-zA-Z0-9_.]+)\s+IN\s*\(([^)]+)\)/i);
-      const col = match[1].replace(/^[a-zA-Z0-9_]+\./, '');
-      const rawList = match[2].split(',').map(s => stripQuotes(s.trim()));
-      const rowVal = String(row[col] || '');
-      if (!rawList.some(item => String(item) === rowVal)) return false;
-      continue;
-    }
-
-    // 4. col = ?
-    if (/=\s*\?/i.test(trimmed)) {
-      let col = trimmed.split('=')[0].trim().replace(/^[a-zA-Z0-9_]+\./, '');
-      const targetVal = params[paramIndex++];
-      let rowVal = row[col];
-      const lowerMatch = col.match(/^LOWER\((.+)\)$/i);
-      if (lowerMatch) {
-        col = lowerMatch[1].trim().replace(/^[a-zA-Z0-9_]+\./, '');
-        rowVal = row[col] ? String(row[col]).toLowerCase() : '';
+    if (/\s+OR\s+/i.test(inner)) {
+      const orParts = inner.split(/\s+OR\s+/i);
+      let anyTrue = false;
+      const initialParamIndex = paramIndex;
+      for (const part of orParts) {
+        paramIndex = initialParamIndex; // reset for each OR branch
+        if (evaluateSinglePart(row, part.trim(), getNextParam)) {
+          anyTrue = true;
+          break;
+        }
       }
-      if (String(rowVal ?? '') !== String(targetVal ?? '')) return false;
+      if (!anyTrue) return false;
       continue;
     }
 
-    // 5. col = literal
-    if (/=\s*[^?]/i.test(trimmed)) {
-      const parts = trimmed.split('=').map(p => p.trim());
-      const col = parts[0].replace(/^[a-zA-Z0-9_]+\./, '');
-      const targetVal = stripQuotes(parts[1]);
-      if (String(row[col] ?? '') !== String(targetVal ?? '')) return false;
-      continue;
-    }
-
-    // 6. http_status > 0
-    if (/http_status\s*>\s*0/i.test(trimmed)) {
-      if (!row.http_status || row.http_status <= 0) return false;
-      continue;
-    }
-
-    // 7. created_at >= ?
-    if (/>=\s*\?/i.test(trimmed)) {
-      const col = trimmed.split('>=')[0].trim().replace(/^[a-zA-Z0-9_]+\./, '');
-      const targetVal = params[paramIndex++];
-      if (!row[col] || new Date(row[col]) < new Date(targetVal)) return false;
-      continue;
-    }
-
-    // 8. audit_used < audit_limit (for race condition check)
-    if (/([a-zA-Z0-9_]+)\s*<\s*([a-zA-Z0-9_]+)/i.test(trimmed)) {
-      const match = trimmed.match(/([a-zA-Z0-9_]+)\s*<\s*([a-zA-Z0-9_]+)/i);
-      if (match) {
-        const leftCol = match[1];
-        const rightCol = match[2];
-        const leftVal = parseInt(row[leftCol] || 0, 10);
-        const rightVal = parseInt(row[rightCol] || 0, 10);
-        if (!(leftVal < rightVal)) return false;
-        continue;
-      }
+    if (!evaluateSinglePart(row, trimmed, getNextParam)) {
+      return false;
     }
   }
 
