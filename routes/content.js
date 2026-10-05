@@ -42,6 +42,34 @@ function checkAuditAccess(auditId, user) {
 // KEYWORD RESEARCH
 // ═══════════════════════════════════════════════════════════════════════════════
 
+// GET /api/content/keywords/gaps/:auditId/:competitorId — Keyword & Content Gaps
+router.get('/keywords/gaps/:auditId/:competitorId', requireAuth, (req, res) => {
+  try {
+    const access = checkAuditAccess(req.params.auditId, req.user);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
+    const { getGaps } = require('../services/gapAnalysisService');
+    const gaps = getGaps(req.params.auditId, req.params.competitorId);
+    res.json(gaps);
+  } catch (error) {
+    console.error('Gap analysis error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/content/cannibalization/:auditId — Keyword Cannibalization
+router.get('/cannibalization/:auditId', requireAuth, (req, res) => {
+  try {
+    const access = checkAuditAccess(req.params.auditId, req.user);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
+    const { getCannibalization } = require('../services/gapAnalysisService');
+    const cannibalization = getCannibalization(req.params.auditId);
+    res.json({ cannibalization });
+  } catch (error) {
+    console.error('Cannibalization error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // POST /api/content/keywords/research/:auditId — Run keyword research
 router.post('/keywords/research/:auditId', requireAuth, async (req, res) => {
   try {

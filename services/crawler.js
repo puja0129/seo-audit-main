@@ -26,6 +26,7 @@ const { analyzeRobots }        = require('./robotsService');
 const { analyzeSitemap }       = require('./sitemapService');
 const { calculateAuditScore }  = require('./scoreEngine');
 const { runIssueEngine }       = require('./issueEngine');
+const { runDetailedCheckEngine } = require('./detailedCheckEngine');
 const { compareRawVsRendered } = require('./jsRenderer');
 const { analyzeAISearchReadiness } = require('./aiSearchService');
 
@@ -635,6 +636,16 @@ async function runCrawl(auditId) {
     db.prepare('UPDATE audits SET status = ?, current_stage = ?, current_activity = ? WHERE id = ?')
       .run('analyzing', 'Issue Detection', 'Running 50+ deterministic SEO rule checks across all crawled pages', auditId);
     await runIssueEngine(auditId);
+
+    // ── Stage 6b: Benchmark Detailed Audit Checks ───────────────────────────
+    if (isCancelled(auditId)) return;
+    db.prepare('UPDATE audits SET current_stage = ?, current_activity = ? WHERE id = ?')
+      .run('Benchmark Checks', 'Evaluating 100+ granular PASS/WARNING/FAIL SEO checks and evidence', auditId);
+    try {
+      await runDetailedCheckEngine(auditId);
+    } catch (checkErr) {
+      console.warn('[Crawler] Detailed check engine warning:', checkErr.message);
+    }
 
     // ── Stage 7: Parallel analysis modules ─────────────────────────────────
     if (isCancelled(auditId)) return;

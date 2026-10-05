@@ -251,6 +251,12 @@
           <i class="fa-solid fa-gauge-high"></i>
           <span>Dashboard</span>
         </a>
+        <a class="nav-item" data-view="website-intelligence" href="javascript:void(0)" role="button"
+          onclick="navigate('website-intelligence')">
+          <i class="fa-solid fa-chart-network"></i>
+          <span>Website Intelligence</span>
+          <span class="badge badge-high" style="font-size: 0.65rem; padding: 0.15rem 0.4rem;">HUB</span>
+        </a>
         <a class="nav-item" data-view="audit-overview" href="javascript:void(0)" role="button"
           onclick="navigate('audit-overview')">
           <i class="fa-solid fa-chart-pie"></i>
@@ -276,6 +282,12 @@
           onclick="navigate('issues-engine')">
           <i class="fa-solid fa-triangle-exclamation"></i>
           <span>Issues Engine</span>
+        </a>
+        <a class="nav-item" data-view="detailed-audit" href="javascript:void(0)" role="button"
+          onclick="navigate('detailed-audit')">
+          <i class="fa-solid fa-list-check"></i>
+          <span>Detailed Audit</span>
+          <span class="badge badge-high" style="font-size: 0.65rem; padding: 0.15rem 0.4rem;">BENCHMARK</span>
         </a>
         <a class="nav-item" data-view="ai-chat" href="javascript:void(0)" role="button" onclick="navigate('ai-chat')">
           <i class="fa-solid fa-comments"></i>
@@ -310,6 +322,10 @@
         <a class="nav-item" data-view="automation" href="javascript:void(0)" role="button" onclick="navigate('automation')" style="display: none;">
           <i class="fa-solid fa-network-wired"></i>
           <span>Automation Engine</span>
+        </a>
+        <a class="nav-item" data-view="growth" href="javascript:void(0)" role="button" onclick="navigate('growth')">
+          <i class="fa-solid fa-chart-line"></i>
+          <span>Growth & Leads</span>
         </a>
         <a class="nav-item" data-view="reports" href="javascript:void(0)" role="button" onclick="navigate('reports')">
           <i class="fa-solid fa-file-arrow-down"></i>
@@ -1020,6 +1036,122 @@
         </div>
       </section>
 
+      <!-- ─── 1.5. VIEW: Website Intelligence Hub ─────────────────────────── -->
+      <section id="view-website-intelligence" class="view-section" style="display: none;">
+        <!-- Top Banner -->
+        <div class="intelligence-hub-banner" style="background: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(37, 99, 235, 0.02)); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+              <div style="width: 48px; height: 48px; background: rgba(37, 99, 235, 0.15); border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+                <i class="fa-solid fa-chart-network" style="color: var(--primary); font-size: 1.5rem;"></i>
+              </div>
+              <div>
+                <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text-dark);" id="hubDomainDisplay">example.com</h3>
+                <div style="font-size: 0.85rem; color: var(--secondary); margin-top: 0.25rem;">Unified Website Intelligence & Global Health Overview</div>
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+               <div style="background: var(--surface); padding: 0.5rem 1rem; border-radius: 8px; border: 1px solid var(--border); text-align: center;">
+                 <div style="font-size: 0.7rem; color: var(--secondary); font-weight: 700; text-transform: uppercase;">Overall SEO Score</div>
+                 <div style="font-size: 1.25rem; font-weight: 800; color: var(--primary);" id="hubGlobalScore">--/100</div>
+               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3-Column Grid for Metrics -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+          <!-- Column 1: Technical & Content -->
+          <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <div class="card" style="padding: 1.25rem;">
+              <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--text-dark); margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem;"><i class="fa-solid fa-wrench"></i> Technical SEO</h4>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">Score</span>
+                <span style="font-size: 1.1rem; font-weight: 700;" id="hubTechScore">--</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">Indexability</span>
+                <span style="font-size: 1.1rem; font-weight: 700;" id="hubIndexScore">--</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">Issues Found</span>
+                <span style="font-size: 1.1rem; font-weight: 700; color: var(--critical);" id="hubTotalIssues">--</span>
+              </div>
+            </div>
+
+            <div class="card" style="padding: 1.25rem;">
+              <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--text-dark); margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem;"><i class="fa-solid fa-file-signature"></i> Content & Keywords</h4>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">Content Score</span>
+                <span style="font-size: 1.1rem; font-weight: 700;" id="hubContentScore">--</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">Pages Analyzed</span>
+                <span style="font-size: 1.1rem; font-weight: 700;" id="hubPagesCount">--</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 2: Performance & AI -->
+          <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <div class="card" style="padding: 1.25rem;">
+              <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--text-dark); margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem;"><i class="fa-solid fa-gauge-high"></i> Performance (CWV)</h4>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">LCP (Largest Contentful Paint)</span>
+                <span style="font-size: 1rem; font-weight: 600;" id="hubLcp">--</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">FID (First Input Delay)</span>
+                <span style="font-size: 1rem; font-weight: 600;" id="hubFid">--</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">CLS (Cumulative Layout Shift)</span>
+                <span style="font-size: 1rem; font-weight: 600;" id="hubCls">--</span>
+              </div>
+            </div>
+
+            <div class="card" style="padding: 1.25rem; background: linear-gradient(135deg, rgba(139, 92, 246, 0.05), transparent);">
+              <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--primary-alt); margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem;"><i class="fa-solid fa-microchip"></i> AI Search / AEO</h4>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">AI Readiness</span>
+                <span style="font-size: 1.1rem; font-weight: 700;" id="hubAiScore">--</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">AI Recommendation</span>
+                <span style="font-size: 0.8rem; font-weight: 600; color: var(--primary);" id="hubAiSummary">Pending AI analysis...</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 3: Links & Audit Meta -->
+          <div style="display: flex; flex-direction: column; gap: 1rem;">
+             <div class="card" style="padding: 1.25rem;">
+              <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--text-dark); margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem;"><i class="fa-solid fa-link"></i> Backlinks & Competitors</h4>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">Total Backlinks</span>
+                <span style="font-size: 1rem; font-weight: 600;" id="hubBacklinks">--</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">Tracked Competitors</span>
+                <span style="font-size: 1rem; font-weight: 600;" id="hubCompetitors">--</span>
+              </div>
+            </div>
+
+            <div class="card" style="padding: 1.25rem;">
+              <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--text-dark); margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem;"><i class="fa-solid fa-clock-rotate-left"></i> Crawl Status</h4>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">Last Audit</span>
+                <span style="font-size: 0.85rem; font-weight: 600;" id="hubLastAudit">--</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 0.85rem; color: var(--secondary);">Status</span>
+                <span style="font-size: 0.85rem; font-weight: 700; color: var(--success);" id="hubStatus">--</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ─── 2. VIEW: Audit Overview ────────────────────────────────────────── -->
       <section id="view-audit-overview" class="view-section" style="display: none;">
         <!-- Active Target Header & Action Toolbar -->
@@ -1128,8 +1260,14 @@
         <div class="card" style="margin-top: 1.25rem;">
           <div class="card-header">
             <h3><i class="fa-solid fa-list-check"></i> Audit Technical Signals & Compliance</h3>
-            <button class="btn btn-sm btn-outline-primary" onclick="navigate('issues-engine')"><i
-                class="fa-solid fa-triangle-exclamation"></i> View All Issues</button>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+              <button class="btn btn-sm btn-primary" onclick="navigate('detailed-audit')" title="View granular 100+ check benchmark audit matrix">
+                <i class="fa-solid fa-certificate"></i> View 100+ Benchmark Checks
+              </button>
+              <button class="btn btn-sm btn-outline-primary" onclick="navigate('issues-engine')">
+                <i class="fa-solid fa-triangle-exclamation"></i> View All Issues
+              </button>
+            </div>
           </div>
           <div id="technicalSignalsList" class="grid-2" style="gap: 1rem;">
             <!-- Dynamic Category Health Bars -->
@@ -1520,6 +1658,126 @@
         </div>
       </section>
 
+      <!-- ─── 6b. VIEW: Detailed Benchmark Audit (Phase B) ────────────────────── -->
+      <section id="view-detailed-audit" class="view-section" style="display: none;">
+        <!-- Top-level Audit Summary Card (Sections 3 & 4 of Master Prompt) -->
+        <div class="card mb-4" style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95)); border: 1px solid rgba(56, 189, 248, 0.25); padding: 1.5rem; border-radius: 12px; color: #fff; margin-bottom: 1.5rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem;">
+            <div>
+              <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #38BDF8; letter-spacing: 0.08em; margin-bottom: 0.35rem;">
+                <i class="fa-solid fa-certificate"></i> Enterprise SEO Benchmark
+              </div>
+              <h2 style="font-size: 1.4rem; font-weight: 800; color: #F8FAFC; margin: 0;">
+                Detailed Audit Check Engine
+              </h2>
+              <p style="font-size: 0.85rem; color: #94A3B8; margin: 0.25rem 0 0 0;">
+                Granular test verification across technical, indexability, on-page, content, schema, links, security, and AI search signals.
+              </p>
+            </div>
+            <div style="display: flex; gap: 0.75rem; align-items: center;">
+              <button class="btn btn-sm btn-secondary" onclick="loadDetailedAuditView(currentAuditId, true)" title="Re-evaluate all detailed checks">
+                <i class="fa-solid fa-rotate"></i> <span>Re-Evaluate Checks</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Benchmark KPI Counters (Passed, Warnings, Failed, Total) -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1.25rem;">
+            <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 1rem;">
+              <div style="font-size: 0.7rem; color: #94A3B8; text-transform: uppercase; font-weight: 700;">Total Tests</div>
+              <div id="benchKpiTotal" style="font-size: 1.6rem; font-weight: 800; color: #F8FAFC;">--</div>
+            </div>
+            <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 0.75rem 1rem;">
+              <div style="font-size: 0.7rem; color: #34D399; text-transform: uppercase; font-weight: 700;">Passed</div>
+              <div id="benchKpiPassed" style="font-size: 1.6rem; font-weight: 800; color: #10B981;">--</div>
+            </div>
+            <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 8px; padding: 0.75rem 1rem;">
+              <div style="font-size: 0.7rem; color: #FBBF24; text-transform: uppercase; font-weight: 700;">Warnings</div>
+              <div id="benchKpiWarnings" style="font-size: 1.6rem; font-weight: 800; color: #F59E0B;">--</div>
+            </div>
+            <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 8px; padding: 0.75rem 1rem;">
+              <div style="font-size: 0.7rem; color: #F87171; text-transform: uppercase; font-weight: 700;">Failed</div>
+              <div id="benchKpiFailed" style="font-size: 1.6rem; font-weight: 800; color: #EF4444;">--</div>
+            </div>
+            <div style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 8px; padding: 0.75rem 1rem;">
+              <div style="font-size: 0.7rem; color: #FCA5A5; text-transform: uppercase; font-weight: 700;">Critical Issues</div>
+              <div id="benchKpiCritical" style="font-size: 1.6rem; font-weight: 800; color: #EF4444;">--</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="card" style="margin-bottom: 1.25rem; padding: 1rem 1.25rem;">
+          <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; justify-content: space-between;">
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; flex: 1;">
+              <input type="text" id="detailedCheckSearch" class="form-control" placeholder="Search checks, keywords, or values..."
+                style="min-width: 240px; max-width: 360px; padding: 0.45rem 0.85rem;" oninput="filterDetailedChecks()">
+              
+              <select id="detailedCheckStatusFilter" class="form-control" style="width: 140px; padding: 0.45rem;" onchange="filterDetailedChecks()">
+                <option value="">All Statuses</option>
+                <option value="FAIL">Failed (✕)</option>
+                <option value="WARNING">Warnings (⚠)</option>
+                <option value="PASS">Passed (✓)</option>
+              </select>
+
+              <select id="detailedCheckCategoryFilter" class="form-control" style="width: 180px; padding: 0.45rem;" onchange="filterDetailedChecks()">
+                <option value="">All Categories</option>
+                <option value="Technical SEO">Technical SEO</option>
+                <option value="Indexability">Indexability</option>
+                <option value="On-Page SEO">On-Page SEO</option>
+                <option value="Content">Content Quality</option>
+                <option value="Images">Image SEO</option>
+                <option value="Links">Link Intelligence</option>
+                <option value="Structured Data">Structured Data</option>
+                <option value="Social Metadata">Social Metadata</option>
+                <option value="Performance">Performance</option>
+                <option value="Core Web Vitals">Core Web Vitals</option>
+                <option value="Mobile SEO">Mobile SEO</option>
+                <option value="Accessibility">Accessibility</option>
+                <option value="Security">Security & Server</option>
+                <option value="AI Search & GEO">AI Search & GEO</option>
+              </select>
+
+              <select id="detailedCheckSeverityFilter" class="form-control" style="width: 140px; padding: 0.45rem;" onchange="filterDetailedChecks()">
+                <option value="">All Severities</option>
+                <option value="CRITICAL">Critical</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+              </select>
+            </div>
+
+            <div style="font-size: 0.82rem; color: var(--text-muted);">
+              Showing <strong id="detailedChecksCountVisible">0</strong> of <strong id="detailedChecksCountTotal">0</strong> checks
+            </div>
+          </div>
+        </div>
+
+        <!-- Detailed Checks List Container -->
+        <div id="detailedChecksListContainer">
+          <!-- Rendered dynamically by loadDetailedAuditView() -->
+        </div>
+
+        <!-- Affected Pages Drill-Down Modal / Explorer -->
+        <div id="affectedPagesModal" class="modal-backdrop" style="display: none;">
+          <div class="modal-card" style="max-width: 720px; width: 90%;">
+            <div class="modal-header">
+              <h3 id="affectedModalTitle"><i class="fa-solid fa-list-check"></i> Affected Pages</h3>
+              <button class="modal-close" onclick="closeAffectedPagesModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="padding: 1rem 1.5rem;">
+              <p id="affectedModalDescription" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;"></p>
+              <div id="affectedPagesList" style="max-height: 400px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem;">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+            <div class="modal-footer" style="padding: 0.75rem 1.5rem; text-align: right; border-top: 1px solid var(--border);">
+              <button class="btn btn-secondary btn-sm" onclick="closeAffectedPagesModal()">Close</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ─── 7. VIEW: AI Chat Assistant ─────────────────────────────────────── -->
       <section id="view-ai-chat" class="view-section" style="display: none;">
         <div class="card" style="padding: 1rem;">
@@ -1649,6 +1907,28 @@
             <div style="text-align: center; color: var(--secondary); padding: 2rem;">
               Click <strong>"Run SERP Analysis"</strong> to inspect Featured Snippets, People Also Ask, and competitor presence for target queries.
             </div>
+          </div>
+        </div>
+
+        <!-- Keyword Cannibalization Alert Container -->
+        <div class="card mb-4" id="cannibalizationCard" style="display: none; border-left: 4px solid var(--critical);">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-triangle-exclamation" style="color: var(--critical);"></i> Keyword Cannibalization Alerts</h3>
+            <span class="pill badge-critical">Attention Required</span>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Target Keyword</th>
+                  <th>Competing Pages</th>
+                  <th>Severity</th>
+                  <th>Action Needed</th>
+                </tr>
+              </thead>
+              <tbody id="cannibalizationTbody">
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
@@ -2179,6 +2459,51 @@
               <!-- Dynamic recommendations -->
             </div>
           </div>
+
+          <!-- Keyword & Content Gaps -->
+          <div class="grid-2" style="gap: 1.5rem; margin-top: 1.5rem;">
+            <!-- Keyword Gaps -->
+            <div class="card mb-4" id="keywordGapsCard" style="display: none;">
+              <div class="card-header">
+                <h3><i class="fa-solid fa-magnifying-glass-minus" style="color: var(--primary);"></i> Keyword Gaps</h3>
+                <span class="pill badge-warning">Missed Opportunities</span>
+              </div>
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Keyword</th>
+                      <th>Search Vol</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="keywordGapsTbody">
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Content Gaps -->
+            <div class="card mb-4" id="contentGapsCard" style="display: none;">
+              <div class="card-header">
+                <h3><i class="fa-solid fa-file-circle-minus" style="color: var(--primary-alt);"></i> Content / Topic Gaps</h3>
+                <span class="pill badge-warning">Topical Authority</span>
+              </div>
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Missing Topic</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="contentGapsTbody">
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
         </div>
       </section>
 
@@ -2487,6 +2812,99 @@
                 <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Provider Configuration</button>
               </div>
             </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── PHASE L: LINKEDIN, LEADS & MARKETING ────────────────────────────── -->
+      <section id="view-growth" class="view-section" style="display: none;">
+        <div class="card mb-4">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-chart-line" style="color: var(--primary);"></i> Growth & Lead Intelligence</h3>
+            <span class="pill badge-high">Unified Pipeline</span>
+          </div>
+          <p style="color: var(--secondary); font-size: 0.88rem; margin-bottom: 1.25rem;">
+            Unified LinkedIn Growth, Lead Management, and Marketing Intelligence pipeline.
+          </p>
+
+          <div class="tabs" style="margin-bottom: 1.5rem;">
+            <button class="tab-btn active" onclick="switchGrowthTab('leads', this)">
+              <i class="fa-solid fa-users"></i> Lead Intelligence
+            </button>
+            <button class="tab-btn" onclick="switchGrowthTab('linkedin', this)">
+              <i class="fa-brands fa-linkedin"></i> LinkedIn Campaigns
+            </button>
+            <button class="tab-btn" onclick="switchGrowthTab('marketing', this)">
+              <i class="fa-solid fa-bullhorn"></i> Marketing Intelligence
+            </button>
+          </div>
+
+          <!-- Leads Tab -->
+          <div id="growthTab-leads" class="growth-subtab">
+            <div style="margin-bottom:1rem; display:flex; justify-content:flex-end;">
+               <button class="btn btn-primary" onclick="createNewLead()"><i class="fa-solid fa-plus"></i> New Lead</button>
+            </div>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Lead Name</th>
+                    <th>Company</th>
+                    <th>Source</th>
+                    <th>Score</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="leadsTableBody">
+                  <tr><td colspan="5" style="text-align:center; padding:1.5rem; color:var(--secondary);">No leads found.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- LinkedIn Tab -->
+          <div id="growthTab-linkedin" class="growth-subtab" style="display: none;">
+            <div style="margin-bottom:1rem; display:flex; justify-content:flex-end;">
+               <button class="btn btn-primary" onclick="createLinkedInCampaign()"><i class="fa-solid fa-plus"></i> New LinkedIn Campaign</button>
+            </div>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Campaign Name</th>
+                    <th>Impressions</th>
+                    <th>Engagement Rate</th>
+                    <th>Leads Generated</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="linkedinTableBody">
+                  <tr><td colspan="5" style="text-align:center; padding:1.5rem; color:var(--secondary);">No LinkedIn campaigns found.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Marketing Tab -->
+          <div id="growthTab-marketing" class="growth-subtab" style="display: none;">
+            <div style="margin-bottom:1rem; display:flex; justify-content:flex-end;">
+               <button class="btn btn-primary" onclick="createMarketingCampaign()"><i class="fa-solid fa-plus"></i> New Marketing Campaign</button>
+            </div>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Campaign Name</th>
+                    <th>Type</th>
+                    <th>ROI</th>
+                    <th>Connected Leads</th>
+                  </tr>
+                </thead>
+                <tbody id="marketingTableBody">
+                  <tr><td colspan="4" style="text-align:center; padding:1.5rem; color:var(--secondary);">No marketing campaigns found.</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>

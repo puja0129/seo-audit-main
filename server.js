@@ -1,5 +1,6 @@
 // Try loading optional dotenv
 try { require('dotenv').config(); } catch {}
+// Vortex Aziel Engine v2.0 - Phase B Benchmark checks active
 
 const express = require('express');
 const path = require('path');
@@ -108,6 +109,7 @@ app.use('/api/ai', require('./routes/ai'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/content', require('./routes/content'));
 app.use('/api/automation', require('./routes/automation'));
+app.use('/api/growth', require('./routes/growth'));
 
 // Block direct public static report access
 app.all('/reports/*', (req, res) => {

@@ -2163,11 +2163,13 @@ function navigate(viewName) {
 
   const titles = {
     'dashboard': { title: 'Dashboard & Launcher', sub: 'Start a new website SEO crawl or view recent audits' },
+    'website-intelligence': { title: 'Website Intelligence Hub', sub: 'Unified overview of your domain across all modules' },
     'audit-overview': { title: 'Audit Overview & Scorecard', sub: 'Comprehensive health score and breakdown of core SEO categories' },
     'ai-intelligence': { title: 'AI Intelligence & Executive Recommendations', sub: 'Deep AI interpretations, quick-wins, priority matrix, and auto-fix code' },
     'site-health': { title: 'Site Health Breakdown', sub: 'Category-level inspection of technical, on-page, content, and schema signals' },
     'pages-explorer': { title: 'Crawled Page Explorer', sub: 'Inspect individual page metadata, heading trees, and AI optimization suggestions' },
     'issues-engine': { title: 'SEO Issues Engine', sub: 'Filterable issue checklist with developer instructions and impact analysis' },
+    'detailed-audit': { title: 'Detailed Benchmark Audit', sub: 'Granular PASS/WARNING/FAIL SEO test matrix with actual values, evidence, and fix instructions' },
     'ai-chat': { title: 'AI SEO Chat Consultant', sub: 'Ask questions grounded strictly in verified audit data with citations' },
     'keywords-serp': { title: 'Keyword Intelligence & SERP Analysis', sub: 'Target keyword discovery, intent classification, difficulty metrics, and SERP feature landscape' },
     'content-studio': { title: 'SEO Content Studio & Workflows', sub: 'The SEO Chain pipeline, Prompt Library workflows, AI Content Machine, and Content Refresh' },
@@ -2177,7 +2179,8 @@ function navigate(viewName) {
     'automation': { title: 'Automation Engine (n8n-Style)', sub: 'Multi-step automated workflows, scheduled crawls, competitor benchmarking, and webhook dispatchers' },
     'reports': { title: 'Reports & Export Center', sub: 'Download client-ready PDF reports, Excel workbooks, or developer sprint tasks' },
     'settings': { title: 'Settings & AI Providers', sub: 'Configure OpenAI, Anthropic, Gemini, backlink providers, and crawl rules' },
-    'admin': { title: 'Admin Panel', sub: 'Manage registered users, audit statuses, and device bindings' }
+    'admin': { title: 'Admin Panel', sub: 'Manage registered users, audit statuses, and device bindings' },
+    'growth': { title: 'Growth & Lead Intelligence', sub: 'Unified LinkedIn Campaigns, Marketing tracking, and Lead scoring pipeline' }
   };
 
   const titleEl = document.getElementById('viewTitle');
@@ -2188,12 +2191,15 @@ function navigate(viewName) {
   }
 
   // View-specific data loaders
+  if (viewName === 'website-intelligence' && currentAuditId) loadWebsiteIntelligenceView();
   if (viewName === 'audit-overview' && currentAuditId) loadAuditDetails(currentAuditId);
   if (viewName === 'ai-intelligence' && currentAuditId) loadAIInsights();
   if (viewName === 'keywords-serp' && currentAuditId) loadKeywordsAndSerpView();
   if (viewName === 'content-studio' && currentAuditId) loadContentStudioView();
   if (viewName === 'pages-explorer' && currentAuditId) loadPages();
   if (viewName === 'issues-engine' && currentAuditId) loadIssues();
+  if (viewName === 'detailed-audit' && currentAuditId) loadDetailedAuditView(currentAuditId);
+  if (viewName === 'growth') loadGrowthView();
   if (viewName === 'site-health' && currentAuditId) switchHealthTab('technical');
   if (viewName === 'backlinks' && currentAuditId) loadBacklinksView();
   if (viewName === 'competitor') loadCompetitorView();
@@ -4596,6 +4602,287 @@ function renderIssuesList(issues) {
 }
 window.renderIssuesList = renderIssuesList;
 
+// ─── Detailed Benchmark Audit View (Phase B) ─────────────────────────────
+let allDetailedChecksCache = [];
+
+async function loadDetailedAuditView(auditId, forceRerun = false) {
+  if (!auditId) {
+    auditId = currentAuditId;
+  }
+  if (!auditId) {
+    if (typeof showToast === 'function') showToast('Please select or run an audit first.', 'info');
+    return;
+  }
+
+  const container = document.getElementById('detailedChecksListContainer');
+  if (container) {
+    container.innerHTML = `
+      <div style="text-align:center; padding:3rem 1rem;">
+        <i class="fa-solid fa-circle-notch fa-spin" style="font-size:2rem; color:var(--primary); margin-bottom:1rem; display:block;"></i>
+        <div style="font-weight:700; color:var(--text-dark);">Evaluating 100+ Benchmark SEO Checks...</div>
+        <div style="font-size:0.85rem; color:var(--text-muted); margin-top:0.25rem;">Checking technical, on-page, content, schema, links, security, and AI search signals.</div>
+      </div>`;
+  }
+
+  try {
+    let endpoint = `/api/audits/${auditId}/checks`;
+    let method = 'GET';
+    let headers = typeof getAuthHeaders === 'function' ? getAuthHeaders() : {};
+
+    if (forceRerun) {
+      endpoint = `/api/audits/${auditId}/checks/run`;
+      method = 'POST';
+      const runRes = await fetch(endpoint, { method, headers });
+      const runData = await runRes.json();
+      if (!runData.success) {
+        if (typeof showToast === 'function') showToast(runData.error || 'Failed to re-run detailed checks', 'critical');
+        return;
+      }
+      if (typeof showToast === 'function') showToast('Benchmark checks re-evaluated successfully!', 'success');
+      endpoint = `/api/audits/${auditId}/checks`;
+      method = 'GET';
+    }
+
+    const res = await fetch(endpoint);
+    const data = await res.json();
+    if (!data.success) {
+      if (container) container.innerHTML = `<p style="color:var(--critical); text-align:center; padding:2rem;">Failed to load benchmark checks: ${escapeHtml(data.error || 'Unknown error')}</p>`;
+      return;
+    }
+
+    allDetailedChecksCache = data.checks || [];
+
+    // Populate Top-Level KPI counters
+    const sum = data.summary || {};
+    const kpiTotal = document.getElementById('benchKpiTotal');
+    const kpiPassed = document.getElementById('benchKpiPassed');
+    const kpiWarnings = document.getElementById('benchKpiWarnings');
+    const kpiFailed = document.getElementById('benchKpiFailed');
+    const kpiCritical = document.getElementById('benchKpiCritical');
+
+    if (kpiTotal) kpiTotal.textContent = sum.total || allDetailedChecksCache.length;
+    if (kpiPassed) kpiPassed.textContent = sum.passed != null ? sum.passed : 0;
+    if (kpiWarnings) kpiWarnings.textContent = sum.warnings != null ? sum.warnings : 0;
+    if (kpiFailed) kpiFailed.textContent = sum.failed != null ? sum.failed : 0;
+    if (kpiCritical) kpiCritical.textContent = sum.critical != null ? sum.critical : 0;
+
+    filterDetailedChecks();
+  } catch (err) {
+    console.error('Error loading detailed checks:', err);
+    if (container) container.innerHTML = `<p style="color:var(--critical); text-align:center; padding:2rem;">Error: ${escapeHtml(err.message)}</p>`;
+  }
+}
+window.loadDetailedAuditView = loadDetailedAuditView;
+
+function filterDetailedChecks() {
+  const search = (document.getElementById('detailedCheckSearch')?.value || '').toLowerCase().trim();
+  const statusFilter = document.getElementById('detailedCheckStatusFilter')?.value || '';
+  const categoryFilter = document.getElementById('detailedCheckCategoryFilter')?.value || '';
+  const severityFilter = document.getElementById('detailedCheckSeverityFilter')?.value || '';
+
+  let filtered = allDetailedChecksCache;
+
+  if (statusFilter) {
+    filtered = filtered.filter(c => c.status === statusFilter);
+  }
+  if (categoryFilter) {
+    filtered = filtered.filter(c => c.category === categoryFilter);
+  }
+  if (severityFilter) {
+    filtered = filtered.filter(c => c.severity === severityFilter);
+  }
+  if (search) {
+    filtered = filtered.filter(c => {
+      return (c.name || '').toLowerCase().includes(search) ||
+        (c.check_code || '').toLowerCase().includes(search) ||
+        (c.description || '').toLowerCase().includes(search) ||
+        (c.actual_value || '').toLowerCase().includes(search) ||
+        (c.why_it_matters || '').toLowerCase().includes(search);
+    });
+  }
+
+  const visibleEl = document.getElementById('detailedChecksCountVisible');
+  const totalEl = document.getElementById('detailedChecksCountTotal');
+  if (visibleEl) visibleEl.textContent = filtered.length;
+  if (totalEl) totalEl.textContent = allDetailedChecksCache.length;
+
+  renderDetailedChecks(filtered);
+}
+window.filterDetailedChecks = filterDetailedChecks;
+
+function renderDetailedChecks(checks) {
+  const container = document.getElementById('detailedChecksListContainer');
+  if (!container) return;
+
+  if (!checks || checks.length === 0) {
+    container.innerHTML = `
+      <div class="card" style="text-align:center; padding:3rem 2rem;">
+        <i class="fa-solid fa-list-check" style="font-size:3rem; color:var(--text-muted); margin-bottom:1rem; display:block;"></i>
+        <strong style="color:var(--text-dark); font-size:1.05rem; display:block; margin-bottom:0.5rem;">No Benchmark Checks Found</strong>
+        <span style="color:var(--secondary); font-size:0.88rem;">No checks match the selected criteria. Try adjusting the search or filters.</span>
+      </div>`;
+    return;
+  }
+
+  container.innerHTML = checks.map(c => {
+    let statusBadge = '';
+    if (c.status === 'PASS') {
+      statusBadge = '<span class="pill badge-pass"><i class="fa-solid fa-check"></i> PASS</span>';
+    } else if (c.status === 'WARNING') {
+      statusBadge = '<span class="pill badge-warning"><i class="fa-solid fa-triangle-exclamation"></i> WARNING</span>';
+    } else if (c.status === 'FAIL') {
+      statusBadge = '<span class="pill badge-fail"><i class="fa-solid fa-xmark"></i> FAIL</span>';
+    } else {
+      statusBadge = `<span class="pill badge-na"><i class="fa-solid fa-circle-question"></i> ${c.status}</span>`;
+    }
+
+    let sevBadge = `<span class="pill badge-${(c.severity || 'low').toLowerCase()}">${c.severity || 'INFO'}</span>`;
+    let sampleUrls = [];
+    try {
+      sampleUrls = typeof c.sample_urls === 'string' ? JSON.parse(c.sample_urls) : (c.sample_urls || []);
+    } catch {}
+
+    const hasAffected = c.affected_count > 0 || sampleUrls.length > 0;
+
+    return `
+      <div class="check-card status-${c.status}">
+        <div class="check-card-header">
+          <div class="check-title-row">
+            ${statusBadge}
+            ${sevBadge}
+            <span class="check-code-tag">${escapeHtml(c.check_code)}</span>
+            <span style="font-size:0.75rem; font-weight:700; color:var(--primary); text-transform:uppercase; letter-spacing:0.04em;">
+              ${escapeHtml(c.category)} &rsaquo; ${escapeHtml(c.subcategory || c.category)}
+            </span>
+          </div>
+          <div style="display:flex; align-items:center; gap:0.5rem;">
+            ${c.automatable ? '<span class="pill" style="background:rgba(91,155,213,0.1); color:var(--primary); font-size:0.7rem;"><i class="fa-solid fa-bolt"></i> Automatable</span>' : ''}
+            <span style="font-weight:700; font-size:0.85rem; color:${c.score >= 80 ? 'var(--low)' : (c.score >= 50 ? 'var(--medium)' : 'var(--critical)')};">
+              Score: ${c.score}/100
+            </span>
+          </div>
+        </div>
+
+        <h3 class="check-title">${escapeHtml(c.name)}</h3>
+        <p style="font-size:0.88rem; color:var(--text); margin:0.35rem 0 0.65rem 0; line-height:1.45;">
+          ${escapeHtml(c.description)}
+        </p>
+
+        <!-- Actual vs Expected Values Comparison Grid (Mandatory Benchmark Standard) -->
+        <div class="check-values-grid">
+          <div class="check-val-item">
+            <label><i class="fa-solid fa-magnifying-glass"></i> Actual Measured Value</label>
+            <div class="val-actual" style="color:${c.status === 'FAIL' ? 'var(--critical)' : (c.status === 'WARNING' ? 'var(--medium)' : 'var(--low)')};">
+              ${escapeHtml(c.actual_value || 'N/A')}
+            </div>
+          </div>
+          <div class="check-val-item">
+            <label><i class="fa-solid fa-bullseye"></i> Expected Recommended Value</label>
+            <div class="val-expected">
+              ${escapeHtml(c.expected_value || 'Industry standard')}
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-top:0.4rem;">
+          <div style="font-size:0.82rem; color:var(--text-muted);">
+            ${hasAffected ? `<i class="fa-solid fa-file-lines"></i> Affected: <strong>${c.affected_count || sampleUrls.length} pages</strong>` : '<i class="fa-solid fa-circle-check" style="color:var(--low);"></i> 0 pages negatively affected'}
+            ${sampleUrls.length > 0 ? `<button class="btn btn-sm btn-secondary" onclick="openAffectedPagesModal('${escapeHtml(c.check_code)}')" style="margin-left:0.5rem; padding:0.15rem 0.5rem; font-size:0.75rem;">View Affected URLs</button>` : ''}
+          </div>
+
+          <button type="button" class="check-details-toggle" onclick="toggleCheckDetails('${escapeHtml(c.check_code)}')">
+            <span>Evidence & Remediation</span>
+            <i class="fa-solid fa-chevron-down" id="toggleIcon-${escapeHtml(c.check_code)}"></i>
+          </button>
+        </div>
+
+        <!-- Expandable Evidence & How-To-Fix Panel -->
+        <div id="checkDetailsPanel-${escapeHtml(c.check_code)}" class="check-details-panel">
+          ${c.why_it_matters ? `
+            <div class="check-detail-section">
+              <h4><i class="fa-solid fa-circle-info" style="color:var(--primary);"></i> Why It Matters</h4>
+              <p>${escapeHtml(c.why_it_matters)}</p>
+            </div>` : ''}
+
+          ${c.evidence ? `
+            <div class="check-detail-section">
+              <h4><i class="fa-solid fa-code"></i> Technical Evidence / Extraction</h4>
+              <div class="check-evidence-box">${escapeHtml(c.evidence)}</div>
+            </div>` : ''}
+
+          ${c.how_to_fix ? `
+            <div class="check-detail-section">
+              <h4><i class="fa-solid fa-wrench" style="color:var(--high);"></i> How To Fix (Developer Instructions)</h4>
+              <p style="background:var(--surface-alt); padding:0.6rem 0.8rem; border-radius:6px; border-left:3px solid var(--primary);">${escapeHtml(c.how_to_fix)}</p>
+            </div>` : ''}
+
+          ${c.ai_recommendation ? `
+            <div class="check-detail-section">
+              <h4><i class="fa-solid fa-wand-magic-sparkles" style="color:#7C83FD;"></i> AI Strategic Recommendation</h4>
+              <p style="color:#4338CA; font-weight:500;">${escapeHtml(c.ai_recommendation)}</p>
+            </div>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+window.renderDetailedChecks = renderDetailedChecks;
+
+function toggleCheckDetails(checkCode) {
+  const panel = document.getElementById(`checkDetailsPanel-${checkCode}`);
+  const icon = document.getElementById(`toggleIcon-${checkCode}`);
+  if (!panel) return;
+  if (panel.classList.contains('open')) {
+    panel.classList.remove('open');
+    if (icon) icon.className = 'fa-solid fa-chevron-down';
+  } else {
+    panel.classList.add('open');
+    if (icon) icon.className = 'fa-solid fa-chevron-up';
+  }
+}
+window.toggleCheckDetails = toggleCheckDetails;
+
+function openAffectedPagesModal(checkCode) {
+  const check = allDetailedChecksCache.find(c => c.check_code === checkCode);
+  if (!check) return;
+
+  const modal = document.getElementById('affectedPagesModal');
+  const title = document.getElementById('affectedModalTitle');
+  const desc = document.getElementById('affectedModalDescription');
+  const list = document.getElementById('affectedPagesList');
+
+  if (title) title.innerHTML = `<i class="fa-solid fa-list-check"></i> Affected Pages: ${escapeHtml(check.name)}`;
+  if (desc) desc.textContent = `${check.affected_count || 0} pages affected. Status: ${check.status}. Actual: ${check.actual_value}`;
+
+  let urls = [];
+  try {
+    urls = typeof check.sample_urls === 'string' ? JSON.parse(check.sample_urls) : (check.sample_urls || []);
+  } catch {}
+
+  if (list) {
+    if (urls.length === 0) {
+      list.innerHTML = '<p style="color:var(--text-muted); padding:1rem; text-align:center;">No specific sample URLs recorded for this check.</p>';
+    } else {
+      list.innerHTML = urls.map(u => `
+        <div style="display:flex; justify-content:space-between; align-items:center; background:var(--surface-alt); padding:0.6rem 0.85rem; border-radius:6px; border:1px solid var(--border);">
+          <a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" style="font-size:0.85rem; color:var(--primary); text-decoration:none; word-break:break-all; font-weight:500;">
+            ${escapeHtml(u)} <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.75rem; margin-left:0.3rem;"></i>
+          </a>
+        </div>
+      `).join('');
+    }
+  }
+
+  if (modal) modal.style.display = 'flex';
+}
+window.openAffectedPagesModal = openAffectedPagesModal;
+
+function closeAffectedPagesModal() {
+  const modal = document.getElementById('affectedPagesModal');
+  if (modal) modal.style.display = 'none';
+}
+window.closeAffectedPagesModal = closeAffectedPagesModal;
+
 // ─── 6. Site Health Category Tabs ───────────────────────────────────────────
 
 function switchHealthTab(category, btn) {
@@ -5549,6 +5836,7 @@ async function handleCompetitorSelect(compAuditId) {
     const data = await res.json();
     if (data.success && data.comparison) {
       renderCompetitorMatrix(data.comparison);
+      await fetchCompetitorGaps(compAuditId);
     } else {
       showSwalAlert({
         title: 'Comparison Failed',
@@ -6075,6 +6363,8 @@ async function loadKeywordsAndSerpView() {
         }
       }
     }
+
+    await fetchCannibalizationData();
   } catch (err) {
     console.warn('Keywords/SERP load warning:', err.message);
   }
@@ -7129,4 +7419,281 @@ window.runAutomationWorkflow = runAutomationWorkflow;
 window.viewWorkflowExecutionLogs = viewWorkflowExecutionLogs;
 window.closeWorkflowLogsModal = closeWorkflowLogsModal;
 
+// ─── Phase F: Website Intelligence Hub ───────────────────────────────
+async function loadWebsiteIntelligenceView() {
+  if (!currentAuditData) return;
 
+  const a = currentAuditData;
+  document.getElementById('hubDomainDisplay').textContent = a.domain || a.url;
+  document.getElementById('hubGlobalScore').textContent = (a.overall_score || 0) + '/100';
+  
+  // Set Technical
+  document.getElementById('hubTechScore').textContent = a.technical_score || 0;
+  document.getElementById('hubIndexScore').textContent = a.indexability_score || 0;
+  document.getElementById('hubTotalIssues').textContent = a.issues_found || 0;
+
+  // Set Content
+  document.getElementById('hubContentScore').textContent = a.content_score || 0;
+  document.getElementById('hubPagesCount').textContent = a.pages_analyzed || 0;
+
+  // Load Detailed CWV and AI from detailed checks if possible, otherwise rely on AI analysis cache
+  try {
+    const token = localStorage.getItem('token');
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    
+    // Attempt to load detailed benchmark checks
+    const checkRes = await fetch(`/api/audits/${a.id}/checks`, { headers });
+    if (checkRes.ok) {
+      const data = await checkRes.json();
+      if (data.checks && data.checks.length > 0) {
+         const cwvChecks = data.checks.filter(c => c.category === 'Core Web Vitals');
+         const lcp = cwvChecks.find(c => c.check_code === 'CWV_LCP');
+         const fid = cwvChecks.find(c => c.check_code === 'CWV_FID');
+         const cls = cwvChecks.find(c => c.check_code === 'CWV_CLS');
+         
+         if (lcp) document.getElementById('hubLcp').textContent = lcp.actual_value || '--';
+         if (fid) document.getElementById('hubFid').textContent = fid.actual_value || '--';
+         if (cls) document.getElementById('hubCls').textContent = cls.actual_value || '--';
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to fetch detailed checks for intelligence hub', err);
+  }
+
+  // Competitor & Backlinks summary placeholder
+  document.getElementById('hubBacklinks').textContent = 'API required';
+  document.getElementById('hubCompetitors').textContent = 'API required';
+  
+  // Audit Meta
+  document.getElementById('hubLastAudit').textContent = new Date(a.created_at).toLocaleDateString();
+  document.getElementById('hubStatus').textContent = a.status.toUpperCase();
+
+  // Load AI Analysis summary snippet
+  try {
+    const token = localStorage.getItem('token');
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const res = await fetch(`/api/ai/insights/${a.id}`, { headers });
+    if (res.ok) {
+      const insight = await res.json();
+      if (insight.ai_score) document.getElementById('hubAiScore').textContent = insight.ai_score;
+      if (insight.executive_summary) {
+        let snippet = insight.executive_summary.substring(0, 80) + '...';
+        document.getElementById('hubAiSummary').textContent = snippet;
+      }
+    }
+  } catch (err) {
+    // Ignore error
+  }
+}
+window.loadWebsiteIntelligenceView = loadWebsiteIntelligenceView;
+
+// ─── Phase G & H: Gap Analysis & Cannibalization ────────────────────────
+async function fetchCannibalizationData() {
+  if (!currentAuditId) return;
+  try {
+    const res = await fetch(`/api/content/cannibalization/${currentAuditId}`, { headers: getAuthHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      const card = document.getElementById('cannibalizationCard');
+      const tbody = document.getElementById('cannibalizationTbody');
+      
+      if (data.cannibalization && data.cannibalization.length > 0) {
+        if (card) card.style.display = 'block';
+        if (tbody) {
+          tbody.innerHTML = data.cannibalization.map(c => `
+            <tr>
+              <td><strong>${escapeHtml(c.keyword)}</strong></td>
+              <td>${c.competing_pages.map(p => `<div style="font-size:0.8rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px;" title="${escapeHtml(p)}">${escapeHtml(p)}</div>`).join('')}</td>
+              <td><span class="pill badge-${c.severity === 'high' ? 'critical' : 'warning'}">${escapeHtml(c.severity)}</span></td>
+              <td style="font-size:0.85rem;">${escapeHtml(c.recommendation)}</td>
+            </tr>
+          `).join('');
+        }
+      } else {
+        if (card) card.style.display = 'none';
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to load cannibalization:', e);
+  }
+}
+window.fetchCannibalizationData = fetchCannibalizationData;
+
+async function fetchCompetitorGaps(compAuditId) {
+  if (!currentAuditId || !compAuditId) return;
+  try {
+    const res = await fetch(`/api/content/keywords/gaps/${currentAuditId}/${compAuditId}`, { headers: getAuthHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      const kwCard = document.getElementById('keywordGapsCard');
+      const kwTbody = document.getElementById('keywordGapsTbody');
+      const contentCard = document.getElementById('contentGapsCard');
+      const contentTbody = document.getElementById('contentGapsTbody');
+
+      if (data.keyword_gaps && data.keyword_gaps.length > 0) {
+        if (kwCard) kwCard.style.display = 'block';
+        if (kwTbody) {
+          kwTbody.innerHTML = data.keyword_gaps.map(g => `
+            <tr>
+              <td><strong>${escapeHtml(g.keyword)}</strong></td>
+              <td>${escapeHtml(g.search_volume.toString())}</td>
+              <td style="font-size:0.8rem;">${escapeHtml(g.opportunity)}</td>
+            </tr>
+          `).join('');
+        }
+      } else {
+        if (kwCard) kwCard.style.display = 'none';
+      }
+
+      if (data.content_gaps && data.content_gaps.length > 0) {
+        if (contentCard) contentCard.style.display = 'block';
+        if (contentTbody) {
+          contentTbody.innerHTML = data.content_gaps.map(g => `
+            <tr>
+              <td><strong>${escapeHtml(g.topic)}</strong></td>
+              <td style="font-size:0.8rem;">${escapeHtml(g.recommendation)}</td>
+            </tr>
+          `).join('');
+        }
+      } else {
+        if (contentCard) contentCard.style.display = 'none';
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to load gaps:', e);
+  }
+}
+window.fetchCompetitorGaps = fetchCompetitorGaps;
+
+
+// ─── PHASE L: GROWTH, LEADS & MARKETING ──────────────────────────────────────
+
+function switchGrowthTab(tabName, btnElement) {
+  document.querySelectorAll('.growth-subtab').forEach(el => el.style.display = 'none');
+  const target = document.getElementById('growthTab-' + tabName);
+  if (target) target.style.display = 'block';
+
+  if (btnElement) {
+    const parent = btnElement.closest('.tabs');
+    if (parent) {
+      parent.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      btnElement.classList.add('active');
+    }
+  }
+}
+window.switchGrowthTab = switchGrowthTab;
+
+async function loadGrowthView() {
+  try {
+    const [leadsRes, liRes, mktgRes] = await Promise.all([
+      fetch('/api/growth/leads', { headers: getAuthHeaders() }).then(r => r.json()).catch(() => ({})),
+      fetch('/api/growth/linkedin', { headers: getAuthHeaders() }).then(r => r.json()).catch(() => ({})),
+      fetch('/api/growth/marketing', { headers: getAuthHeaders() }).then(r => r.json()).catch(() => ({}))
+    ]);
+
+    const leadsTbody = document.getElementById('leadsTableBody');
+    if (leadsTbody && leadsRes.success) {
+      if (leadsRes.leads.length > 0) {
+        leadsTbody.innerHTML = leadsRes.leads.map(l => `
+          <tr>
+            <td><strong>${escapeHtml(l.name)}</strong></td>
+            <td>${escapeHtml(l.company)}</td>
+            <td>${escapeHtml(l.source)}</td>
+            <td><span class="pill badge-high">${l.lead_score}</span></td>
+            <td><span class="pill badge-info">${escapeHtml(l.status)}</span></td>
+          </tr>
+        `).join('');
+      } else {
+        leadsTbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color:var(--secondary);">No leads found.</td></tr>';
+      }
+    }
+
+    const liTbody = document.getElementById('linkedinTableBody');
+    if (liTbody && liRes.success) {
+      if (liRes.campaigns.length > 0) {
+        liTbody.innerHTML = liRes.campaigns.map(c => `
+          <tr>
+            <td><strong>${escapeHtml(c.name)}</strong></td>
+            <td>${c.impressions}</td>
+            <td>${c.engagement_rate}%</td>
+            <td>${c.leads_generated}</td>
+            <td><span class="pill badge-primary">${escapeHtml(c.status)}</span></td>
+          </tr>
+        `).join('');
+      } else {
+        liTbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color:var(--secondary);">No LinkedIn campaigns found.</td></tr>';
+      }
+    }
+
+    const mkTbody = document.getElementById('marketingTableBody');
+    if (mkTbody && mktgRes.success) {
+      if (mktgRes.campaigns.length > 0) {
+        mkTbody.innerHTML = mktgRes.campaigns.map(c => `
+          <tr>
+            <td><strong>${escapeHtml(c.name)}</strong></td>
+            <td>${escapeHtml(c.type)}</td>
+            <td>${c.roi}%</td>
+            <td>${c.connected_leads}</td>
+          </tr>
+        `).join('');
+      } else {
+        mkTbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:1.5rem; color:var(--secondary);">No marketing campaigns found.</td></tr>';
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to load growth data:', e);
+  }
+}
+window.loadGrowthView = loadGrowthView;
+
+async function createNewLead() {
+  const name = prompt("Enter Lead Name:");
+  if (!name) return;
+  const company = prompt("Enter Company:");
+  try {
+    const res = await fetch('/api/growth/leads', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ name, company, source: 'Manual', status: 'New', lead_score: 10 })
+    });
+    if (res.ok) {
+      showToast('Lead created successfully', 'low');
+      loadGrowthView();
+    }
+  } catch(e) {}
+}
+window.createNewLead = createNewLead;
+
+async function createLinkedInCampaign() {
+  const name = prompt("Enter LinkedIn Campaign Name:");
+  if (!name) return;
+  try {
+    const res = await fetch('/api/growth/linkedin', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ name, status: 'Active' })
+    });
+    if (res.ok) {
+      showToast('Campaign created', 'low');
+      loadGrowthView();
+    }
+  } catch(e) {}
+}
+window.createLinkedInCampaign = createLinkedInCampaign;
+
+async function createMarketingCampaign() {
+  const name = prompt("Enter Marketing Campaign Name:");
+  if (!name) return;
+  try {
+    const res = await fetch('/api/growth/marketing', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ name, type: 'Email' })
+    });
+    if (res.ok) {
+      showToast('Campaign created', 'low');
+      loadGrowthView();
+    }
+  } catch(e) {}
+}
+window.createMarketingCampaign = createMarketingCampaign;

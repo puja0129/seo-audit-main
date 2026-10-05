@@ -299,17 +299,17 @@ function _runIssueEngineInternal(db, auditId) {
 
     // ── 6. Heading Hierarchy (H1-H6) ────────────────────────────────────────
     const h1Count = page.h1_count || 0;
-    const h1 = page.h1 || '';
-    if (h1Count === 0) {
+    const h1 = (page.h1 || '').trim();
+    if (h1Count === 0 || h1 === '') {
       createIssue(db, auditId, pid, {
         category: 'onpage', code: 'MISSING_H1',
-        title: 'Missing <h1> heading',
-        description: `Page has no <h1> heading: ${url}`,
+        title: h1Count === 0 ? 'Missing <h1> heading' : 'Empty <h1> heading tag',
+        description: h1Count === 0 ? `Page has no <h1> heading: ${url}` : `Page has an empty or whitespace-only <h1> heading: ${url}`,
         severity: 'high',
         impact: 'Search engines use H1 headings to understand page topic and relevance.',
         recommendation: 'Add exactly one descriptive <h1> tag matching the main page topic.',
-        current: '0 <h1> tags',
-        recommended: '1 <h1> heading'
+        current: h1Count === 0 ? '0 <h1> tags' : 'Empty <h1></h1>',
+        recommended: '1 descriptive <h1> heading'
       });
     } else if (h1Count > 1) {
       createIssue(db, auditId, pid, {
@@ -572,6 +572,22 @@ function _runIssueEngineInternal(db, auditId) {
         recommendation: 'Assign unique, targeted title tags tailored to the distinct intent of each page.',
         current: `"${titleText}" (${urls.length} pages)`,
         recommended: 'Unique title per page'
+      });
+    }
+  }
+
+  // Duplicate Meta Descriptions Across Pages
+  for (const [descText, urls] of descsMap.entries()) {
+    if (urls.length > 1) {
+      createIssue(db, auditId, null, {
+        category: 'onpage', code: 'DUPLICATE_META_DESCRIPTION',
+        title: `Duplicate meta description shared across ${urls.length} pages`,
+        description: `Description "${descText.slice(0, 80)}..." is identically used on ${urls.length} pages: ${urls.slice(0, 3).join(', ')}`,
+        severity: 'medium',
+        impact: 'Search engines display identical snippets for multiple URLs, lowering click-through rates and differentiating signals.',
+        recommendation: 'Write unique, compelling meta descriptions reflecting each page’s individual value proposition.',
+        current: `"${descText.slice(0, 50)}..." (${urls.length} pages)`,
+        recommended: 'Unique meta description per page'
       });
     }
   }

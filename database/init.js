@@ -920,6 +920,12 @@ function initDatabase() {
     CREATE TABLE IF NOT EXISTS automation_workflows;
     CREATE TABLE IF NOT EXISTS automation_executions;
     CREATE TABLE IF NOT EXISTS automation_logs;
+    CREATE TABLE IF NOT EXISTS audit_checks;
+
+    -- PHASE L Tables
+    CREATE TABLE IF NOT EXISTS leads;
+    CREATE TABLE IF NOT EXISTS linkedin_campaigns;
+    CREATE TABLE IF NOT EXISTS marketing_campaigns;
 
     INSERT OR IGNORE INTO settings (key, value) VALUES
       ('app_name', 'SEO Audit Platform'),
@@ -1003,6 +1009,40 @@ function initDatabase() {
   try {
     db.prepare("DELETE FROM settings WHERE key = 'score_weight_ai_search'").run();
   } catch (e) {}
+
+  // Ensure audit_checks table exists (added in Phase B detailed check engine)
+  try {
+    const existingAuditChecks = db.prepare("SELECT COUNT(*) as cnt FROM audit_checks").get();
+  } catch (e) {
+    // Table doesn't exist yet — create it
+    try {
+      db.prepare(`CREATE TABLE IF NOT EXISTS audit_checks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        audit_id TEXT NOT NULL,
+        check_code TEXT NOT NULL,
+        category TEXT NOT NULL,
+        subcategory TEXT,
+        name TEXT NOT NULL,
+        status TEXT NOT NULL,
+        severity TEXT NOT NULL,
+        score INTEGER,
+        description TEXT,
+        why_it_matters TEXT,
+        actual_value TEXT,
+        expected_value TEXT,
+        evidence TEXT,
+        recommendation TEXT,
+        how_to_fix TEXT,
+        affected_count INTEGER DEFAULT 0,
+        sample_urls TEXT,
+        automatable INTEGER DEFAULT 0,
+        ai_recommendation TEXT,
+        created_at TEXT
+      )`).run();
+    } catch (e2) {
+      console.warn('[DB] audit_checks table creation warning:', e2.message);
+    }
+  }
 
   // Migrate existing users to have new fields
   migrateUsers(db);

@@ -11,6 +11,7 @@ const { runAIAnalysis } = require('../services/aiAnalyzer');
 const { buildNormalizedAudit } = require('../services/auditModel');
 const { compareAudits } = require('../services/historyService');
 const { compareWithCompetitor } = require('../services/competitorService');
+const { getAuditChecks, runDetailedCheckEngine } = require('../services/detailedCheckEngine');
 const {
   requireAuth,
   validateDeviceForAudit,
@@ -709,6 +710,49 @@ router.get('/:id/normalized', (req, res) => {
   try {
     const normalized = buildNormalizedAudit(req.params.id);
     res.json({ success: true, audit: normalized });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/audits/:id/checks - Granular benchmark SEO checks (PASS / WARNING / FAIL)
+router.get('/:id/checks', async (req, res) => {
+  try {
+    let result = getAuditChecks(req.params.id);
+    if (!result || result.checks.length === 0) {
+      // Evaluate on the fly if audit pages exist
+      try {
+        await runDetailedCheckEngine(req.params.id);
+        result = getAuditChecks(req.params.id);
+      } catch (genErr) {
+        console.warn('[AuditRoute] Generate checks warning:', genErr.message);
+      }
+    }
+    res.json({
+      success: true,
+      auditId: req.params.id,
+      summary: result.summary,
+      categories: result.categories,
+      checks: result.checks
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/audits/:id/checks/run - Force re-evaluation of detailed checks
+router.post('/:id/checks/run', requireAuth, async (req, res) => {
+  try {
+    const access = checkAuditAccess(req.params.id, req.user);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
+
+    const result = await runDetailedCheckEngine(req.params.id);
+    res.json({
+      success: true,
+      message: 'Detailed checks re-evaluated successfully',
+      summary: result.summary,
+      checksCount: result.checks.length
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

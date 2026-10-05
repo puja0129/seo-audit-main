@@ -162,7 +162,8 @@ async function calculateAuditScore(auditId) {
       perfScore = rt.score;
       perfSource = rt.source;
     } else {
-      perfScore = 75; // Baseline if unreachable
+      perfScore = 0; // Honest score if unreachable/no pages
+      perfSource = 'none';
     }
   }
 
@@ -173,7 +174,7 @@ async function calculateAuditScore(auditId) {
   const schemaCoverageRatio = pagesWithSchema / totalPages;
   let schemaScore = Math.round(schemaCoverageRatio * 100);
   schemaScore = Math.max(0, schemaScore - (byCategory.schema.length * 5));
-  if (schemaCoverageRatio === 0) schemaScore = 40; // Default when no schema found
+  if (schemaCoverageRatio === 0) schemaScore = 0; // No schema found = 0 (no artificial floor)
   schemaScore = Math.min(100, schemaScore);
 
   // 8. Images
@@ -201,14 +202,12 @@ async function calculateAuditScore(auditId) {
 
   // 11. AI Search & GEO Readiness
   const aiInsight = db.prepare("SELECT content FROM ai_insights WHERE audit_id = ? AND insight_type = 'geo_readiness'").get(auditId);
-  let aiSearchScore = 70;
+  let aiSearchScore = scoreFromIssues(byCategory.aiSearch);
   if (aiInsight && aiInsight.content) {
     try {
       const parsedAi = JSON.parse(aiInsight.content);
       if (parsedAi.score != null) aiSearchScore = parsedAi.score;
     } catch {}
-  } else {
-    aiSearchScore = scoreFromIssues(byCategory.aiSearch);
   }
 
   // Calculate overall weighted score across all 11 categories
