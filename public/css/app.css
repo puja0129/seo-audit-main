@@ -5239,3 +5239,54 @@ global-footer {
     line-height: 1.4;
   }
 }
+
+/* ─── Audit Stage Tracker Pills ───────────────────────────────────────────── */
+.audit-stage-item {
+  transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+}
+
+.audit-stage-item.stage-done {
+  background: rgba(16, 185, 129, 0.12) !important;
+  border-color: rgba(16, 185, 129, 0.4) !important;
+  color: #059669 !important;
+}
+
+.audit-stage-item.stage-done .stage-icon {
+  color: #10B981;
+}
+
+.audit-stage-item.stage-active {
+  background: rgba(91, 155, 213, 0.15) !important;
+  border-color: rgba(91, 155, 213, 0.5) !important;
+  color: var(--primary-dark) !important;
+  box-shadow: 0 0 8px rgba(91, 155, 213, 0.25);
+}
+
+.audit-stage-item.stage-active .stage-icon {
+  color: var(--primary);
+}
+
+.audit-stage-item.stage-pending {
+  background: rgba(141, 180, 214, 0.05) !important;
+  border-color: rgba(141, 180, 214, 0.15) !important;
+  color: var(--text-muted) !important;
+}
+
+.audit-stage-item.stage-pending .stage-icon {
+  color: var(--border);
+}
+
+[data-theme="dark"] .audit-stage-item.stage-done {
+  background: rgba(16, 185, 129, 0.18) !important;
+  color: #34D399 !important;
+}
+
+[data-theme="dark"] .audit-stage-item.stage-active {
+  background: rgba(91, 155, 213, 0.2) !important;
+  color: #7BB8E8 !important;
+}
+
+[data-theme="dark"] .audit-stage-item.stage-pending {
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: var(--text-muted) !important;
+}

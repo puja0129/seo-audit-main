@@ -307,10 +307,9 @@
           <i class="fa-solid fa-code-compare"></i>
           <span>History & Deltas</span>
         </a>
-        <a class="nav-item" data-view="automation" href="javascript:void(0)" role="button" onclick="navigate('automation')">
+        <a class="nav-item" data-view="automation" href="javascript:void(0)" role="button" onclick="navigate('automation')" style="display: none;">
           <i class="fa-solid fa-network-wired"></i>
           <span>Automation Engine</span>
-          <span class="badge badge-primary" style="font-size: 0.65rem; padding: 0.15rem 0.4rem;">n8n</span>
         </a>
         <a class="nav-item" data-view="reports" href="javascript:void(0)" role="button" onclick="navigate('reports')">
           <i class="fa-solid fa-file-arrow-down"></i>
@@ -556,6 +555,42 @@
                   <i class="fa-solid fa-shield-virus"></i>
                 </div>
                 <span class="chip-value" id="statCriticalFound">0</span>
+              </div>
+            </div>
+
+            <!-- ─── 3. Audit Stage Tracker ─── -->
+            <div class="audit-stage-tracker" style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-top:0.85rem; padding:0.75rem 1rem; background:rgba(141,180,214,0.06); border:1px solid var(--border); border-radius:10px;">
+              <div id="ov-stage-1" class="audit-stage-item stage-active" style="display:flex; align-items:center; gap:0.4rem; font-size:0.75rem; font-weight:600; padding:0.3rem 0.65rem; border-radius:20px; background:rgba(141,180,214,0.12); border:1px solid rgba(141,180,214,0.3); color:var(--text-dark); flex:1; min-width:120px;">
+                <span class="stage-icon" style="width:16px; height:16px; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:0.7rem;"><i class="fa-solid fa-spinner fa-spin"></i></span>
+                <span>Host Discovery</span>
+              </div>
+              <div id="ov-stage-2" class="audit-stage-item stage-pending" style="display:flex; align-items:center; gap:0.4rem; font-size:0.75rem; font-weight:600; padding:0.3rem 0.65rem; border-radius:20px; background:rgba(141,180,214,0.06); border:1px solid rgba(141,180,214,0.15); color:var(--secondary); flex:1; min-width:120px;">
+                <span class="stage-icon" style="width:16px; height:16px; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:0.7rem;"><i class="fa-solid fa-circle"></i></span>
+                <span>Robots &amp; Sitemap</span>
+              </div>
+              <div id="ov-stage-3" class="audit-stage-item stage-pending" style="display:flex; align-items:center; gap:0.4rem; font-size:0.75rem; font-weight:600; padding:0.3rem 0.65rem; border-radius:20px; background:rgba(141,180,214,0.06); border:1px solid rgba(141,180,214,0.15); color:var(--secondary); flex:1; min-width:120px;">
+                <span class="stage-icon" style="width:16px; height:16px; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:0.7rem;"><i class="fa-solid fa-circle"></i></span>
+                <span>HTML Crawler</span>
+              </div>
+              <div id="ov-stage-4" class="audit-stage-item stage-pending" style="display:flex; align-items:center; gap:0.4rem; font-size:0.75rem; font-weight:600; padding:0.3rem 0.65rem; border-radius:20px; background:rgba(141,180,214,0.06); border:1px solid rgba(141,180,214,0.15); color:var(--secondary); flex:1; min-width:120px;">
+                <span class="stage-icon" style="width:16px; height:16px; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:0.7rem;"><i class="fa-solid fa-circle"></i></span>
+                <span>On-Page Meta</span>
+              </div>
+              <div id="ov-stage-5" class="audit-stage-item stage-pending" style="display:flex; align-items:center; gap:0.4rem; font-size:0.75rem; font-weight:600; padding:0.3rem 0.65rem; border-radius:20px; background:rgba(141,180,214,0.06); border:1px solid rgba(141,180,214,0.15); color:var(--secondary); flex:1; min-width:120px;">
+                <span class="stage-icon" style="width:16px; height:16px; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:0.7rem;"><i class="fa-solid fa-circle"></i></span>
+                <span>Technical Signals</span>
+              </div>
+              <div id="ov-stage-6" class="audit-stage-item stage-pending" style="display:flex; align-items:center; gap:0.4rem; font-size:0.75rem; font-weight:600; padding:0.3rem 0.65rem; border-radius:20px; background:rgba(141,180,214,0.06); border:1px solid rgba(141,180,214,0.15); color:var(--secondary); flex:1; min-width:120px;">
+                <span class="stage-icon" style="width:16px; height:16px; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:0.7rem;"><i class="fa-solid fa-circle"></i></span>
+                <span>Link Graph</span>
+              </div>
+              <div id="ov-stage-7" class="audit-stage-item stage-pending" style="display:flex; align-items:center; gap:0.4rem; font-size:0.75rem; font-weight:600; padding:0.3rem 0.65rem; border-radius:20px; background:rgba(141,180,214,0.06); border:1px solid rgba(141,180,214,0.15); color:var(--secondary); flex:1; min-width:120px;">
+                <span class="stage-icon" style="width:16px; height:16px; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:0.7rem;"><i class="fa-solid fa-circle"></i></span>
+                <span>Issue Detection</span>
+              </div>
+              <div id="ov-stage-8" class="audit-stage-item stage-pending" style="display:flex; align-items:center; gap:0.4rem; font-size:0.75rem; font-weight:600; padding:0.3rem 0.65rem; border-radius:20px; background:rgba(141,180,214,0.06); border:1px solid rgba(141,180,214,0.15); color:var(--secondary); flex:1; min-width:120px;">
+                <span class="stage-icon" style="width:16px; height:16px; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:0.7rem;"><i class="fa-solid fa-circle"></i></span>
+                <span>AI Strategy</span>
               </div>
             </div>
 
