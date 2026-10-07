@@ -1,0 +1,459 @@
+[
+  {
+    "rule_code": "MISSING_TITLE",
+    "category": "onpage",
+    "severity": "critical",
+    "source_file": "services/issueEngine.js",
+    "description": "Pages lacking a <title> tag",
+    "expected_count": 1,
+    "actual_detected_count": 1,
+    "true_positives": 1,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Missing <title> tag",
+        "description": "Page has no title tag: http://127.0.0.1:4000/missing-title",
+        "current_value": "No title tag",
+        "recommended_value": "Descriptive title between 50 and 60 characters"
+      }
+    ]
+  },
+  {
+    "rule_code": "DUPLICATE_PAGE_TITLES",
+    "category": "onpage",
+    "severity": "high",
+    "source_file": "services/issueEngine.js",
+    "description": "Multiple pages sharing identical title text",
+    "expected_count": 2,
+    "actual_detected_count": 2,
+    "true_positives": 2,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Duplicate <title> tag shared across 2 pages",
+        "description": "Title \"Identical Duplicate Title For Both Pages 123456\" is identically used on 2 pages: http://127.0.0.1:4000/duplicate-title-1, http://127.0.0.1:4000/duplicate-title-2",
+        "current_value": "\"Identical Duplicate Title For Both Pages 123456\" (2 pages)",
+        "recommended_value": "Unique title per page"
+      },
+      {
+        "title": "Duplicate <title> tag shared across 3 pages",
+        "description": "Title \"Redirect Destination\" is identically used on 3 pages: http://127.0.0.1:4000/redirect-301, http://127.0.0.1:4000/redirect-302, http://127.0.0.1:4000/redirect-chain-1",
+        "current_value": "\"Redirect Destination\" (3 pages)",
+        "recommended_value": "Unique title per page"
+      }
+    ]
+  },
+  {
+    "rule_code": "TITLE_TOO_SHORT",
+    "category": "onpage",
+    "severity": "low",
+    "source_file": "services/issueEngine.js",
+    "description": "Title length < 30 characters",
+    "expected_count": 6,
+    "actual_detected_count": 6,
+    "true_positives": 6,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Title tag too short (20 chars)",
+        "description": "Title \"Redirect Destination\" is under 30 characters on: http://127.0.0.1:4000/redirect-301",
+        "current_value": "\"Redirect Destination\" (20 chars)",
+        "recommended_value": "50–60 characters"
+      },
+      {
+        "title": "Title tag too short (20 chars)",
+        "description": "Title \"Redirect Destination\" is under 30 characters on: http://127.0.0.1:4000/redirect-302",
+        "current_value": "\"Redirect Destination\" (20 chars)",
+        "recommended_value": "50–60 characters"
+      }
+    ]
+  },
+  {
+    "rule_code": "MISSING_META_DESCRIPTION",
+    "category": "onpage",
+    "severity": "high",
+    "source_file": "services/issueEngine.js",
+    "description": "Pages missing meta description tag",
+    "expected_count": 2,
+    "actual_detected_count": 2,
+    "true_positives": 2,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Missing meta description",
+        "description": "No meta description found on: http://127.0.0.1:4000/missing-desc",
+        "current_value": "No meta description",
+        "recommended_value": "120–160 characters with CTA"
+      },
+      {
+        "title": "Missing meta description",
+        "description": "No meta description found on: http://127.0.0.1:4000/noindex-page",
+        "current_value": "No meta description",
+        "recommended_value": "120–160 characters with CTA"
+      }
+    ]
+  },
+  {
+    "rule_code": "DUPLICATE_META_DESCRIPTION",
+    "category": "onpage",
+    "severity": "high",
+    "source_file": "services/issueEngine.js",
+    "description": "Multiple pages with identical description",
+    "expected_count": 3,
+    "actual_detected_count": 3,
+    "true_positives": 3,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Duplicate meta description shared across 2 pages",
+        "description": "Description \"Description on duplicate title test page with sufficient length for testing....\" is identically used on 2 pages: http://127.0.0.1:4000/duplicate-title-1, http://127.0.0.1:4000/duplicate-title-2",
+        "current_value": "\"Description on duplicate title test page with suff...\" (2 pages)",
+        "recommended_value": "Unique meta description per page"
+      },
+      {
+        "title": "Duplicate meta description shared across 2 pages",
+        "description": "Description \"This exact meta description is duplicated verbatim across two separate test URLs...\" is identically used on 2 pages: http://127.0.0.1:4000/duplicate-desc-1, http://127.0.0.1:4000/duplicate-desc-2",
+        "current_value": "\"This exact meta description is duplicated verbatim...\" (2 pages)",
+        "recommended_value": "Unique meta description per page"
+      }
+    ]
+  },
+  {
+    "rule_code": "META_DESC_TOO_SHORT",
+    "category": "onpage",
+    "severity": "low",
+    "source_file": "services/issueEngine.js",
+    "description": "Description length < 70 characters",
+    "expected_count": 11,
+    "actual_detected_count": 11,
+    "true_positives": 11,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Meta description too short (63 chars)",
+        "description": "Description on http://127.0.0.1:4000/missing-title is only 63 characters.",
+        "current_value": "63 chars",
+        "recommended_value": "120–160 characters"
+      },
+      {
+        "title": "Meta description too short (50 chars)",
+        "description": "Description on http://127.0.0.1:4000/missing-h1 is only 50 characters.",
+        "current_value": "50 chars",
+        "recommended_value": "120–160 characters"
+      }
+    ]
+  },
+  {
+    "rule_code": "MISSING_H1",
+    "category": "onpage",
+    "severity": "high",
+    "source_file": "services/issueEngine.js",
+    "description": "Pages without any H1 tag",
+    "expected_count": 1,
+    "actual_detected_count": 1,
+    "true_positives": 1,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Missing <h1> heading",
+        "description": "Page has no <h1> heading: http://127.0.0.1:4000/missing-h1",
+        "current_value": "0 <h1> tags",
+        "recommended_value": "1 descriptive <h1> heading"
+      }
+    ]
+  },
+  {
+    "rule_code": "MULTIPLE_H1",
+    "category": "onpage",
+    "severity": "medium",
+    "source_file": "services/issueEngine.js",
+    "description": "Pages with more than one H1 tag",
+    "expected_count": 1,
+    "actual_detected_count": 1,
+    "true_positives": 1,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Multiple <h1> headings (2 found)",
+        "description": "Found 2 separate <h1> tags on: http://127.0.0.1:4000/multiple-h1",
+        "current_value": "2 <h1> headings",
+        "recommended_value": "Single <h1> heading"
+      }
+    ]
+  },
+  {
+    "rule_code": "MISSING_CANONICAL",
+    "category": "technical",
+    "severity": "high",
+    "source_file": "services/issueEngine.js",
+    "description": "Pages missing rel=canonical tag",
+    "expected_count": 21,
+    "actual_detected_count": 21,
+    "true_positives": 21,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Missing canonical tag (rel=\"canonical\")",
+        "description": "No canonical link tag found on: http://127.0.0.1:4000/missing-title",
+        "current_value": "No canonical tag",
+        "recommended_value": "<link rel=\"canonical\" href=\"http://127.0.0.1:4000/missing-title\">"
+      },
+      {
+        "title": "Missing canonical tag (rel=\"canonical\")",
+        "description": "No canonical link tag found on: http://127.0.0.1:4000/duplicate-title-1",
+        "current_value": "No canonical tag",
+        "recommended_value": "<link rel=\"canonical\" href=\"http://127.0.0.1:4000/duplicate-title-1\">"
+      }
+    ]
+  },
+  {
+    "rule_code": "PAGE_NOT_FOUND_404",
+    "category": "technical",
+    "severity": "critical",
+    "source_file": "services/issueEngine.js",
+    "description": "Internal link pointing to a 404 response",
+    "expected_count": 1,
+    "actual_detected_count": 1,
+    "true_positives": 1,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Page returns 404 Not Found",
+        "description": "Broken URL linked internally or crawled: http://127.0.0.1:4000/this-page-does-not-exist-404",
+        "current_value": "HTTP 404 Not Found",
+        "recommended_value": "HTTP 200 OK or 301 Redirect"
+      }
+    ]
+  },
+  {
+    "rule_code": "DUPLICATE_CONTENT_EXACT",
+    "category": "content",
+    "severity": "critical",
+    "source_file": "services/issueEngine.js",
+    "description": "Pages with identical MD5 body hash",
+    "expected_count": 1,
+    "actual_detected_count": 1,
+    "true_positives": 1,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Identical content detected across 3 pages",
+        "description": "Pages share identical body content: http://127.0.0.1:4000/redirect-301, http://127.0.0.1:4000/redirect-302, http://127.0.0.1:4000/redirect-chain-1",
+        "current_value": "3 identical pages",
+        "recommended_value": "Canonical consolidation"
+      }
+    ]
+  },
+  {
+    "rule_code": "NEAR_DUPLICATE_CONTENT",
+    "category": "content",
+    "severity": "medium",
+    "source_file": "services/crawler.js",
+    "description": "Pages with Jaccard word similarity >= 0.8",
+    "expected_count": 8,
+    "actual_detected_count": 8,
+    "true_positives": 8,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Potential near-duplicate content — 100% similarity",
+        "description": "Two pages share highly similar content structure and headings.\n\nPage A: http://127.0.0.1:4000/duplicate-title-1\nPage B: http://127.0.0.1:4000/duplicate-title-2\nSimilarity: 100%\n\nThis is a WARNING requiring contextual human review.",
+        "current_value": "100% similarity between http://127.0.0.1:4000/duplicate-title-1 and http://127.0.0.1:4000/duplicate-title-2",
+        "recommended_value": "Each page should serve a distinct search intent with unique content"
+      },
+      {
+        "title": "Potential near-duplicate content — 100% similarity",
+        "description": "Two pages share highly similar content structure and headings.\n\nPage A: http://127.0.0.1:4000/duplicate-desc-1\nPage B: http://127.0.0.1:4000/duplicate-desc-2\nSimilarity: 100%\n\nThis is a WARNING requiring contextual human review.",
+        "current_value": "100% similarity between http://127.0.0.1:4000/duplicate-desc-1 and http://127.0.0.1:4000/duplicate-desc-2",
+        "recommended_value": "Each page should serve a distinct search intent with unique content"
+      }
+    ]
+  },
+  {
+    "rule_code": "THIN_CONTENT_CRITICAL",
+    "category": "content",
+    "severity": "critical",
+    "source_file": "services/issueEngine.js",
+    "description": "Pages with word count < 100 words",
+    "expected_count": 21,
+    "actual_detected_count": 21,
+    "true_positives": 21,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Thin content (17 words)",
+        "description": "Page has only 17 words of body text: http://127.0.0.1:4000/missing-title",
+        "current_value": "17 words",
+        "recommended_value": "300+ words"
+      },
+      {
+        "title": "Thin content (14 words)",
+        "description": "Page has only 14 words of body text: http://127.0.0.1:4000/duplicate-title-1",
+        "current_value": "14 words",
+        "recommended_value": "300+ words"
+      }
+    ]
+  },
+  {
+    "rule_code": "IMAGES_MISSING_ALT",
+    "category": "images",
+    "severity": "medium",
+    "source_file": "services/issueEngine.js",
+    "description": "Images lacking alt attribute",
+    "expected_count": 1,
+    "actual_detected_count": 1,
+    "true_positives": 1,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "1 images missing alt text",
+        "description": "Found 1 images without alt attributes on: http://127.0.0.1:4000/missing-img-alt",
+        "current_value": "1 images missing alt",
+        "recommended_value": "Descriptive alt on all images"
+      }
+    ]
+  },
+  {
+    "rule_code": "CSP_HEADER_MISSING",
+    "category": "security",
+    "severity": "low",
+    "source_file": "services/issueEngine.js",
+    "description": "Missing Content-Security-Policy header",
+    "expected_count": 21,
+    "actual_detected_count": 21,
+    "true_positives": 21,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Content-Security-Policy (CSP) header missing",
+        "description": "No Content-Security-Policy header returned on: http://127.0.0.1:4000/missing-title",
+        "current_value": "CSP header missing",
+        "recommended_value": "default-src 'self'"
+      },
+      {
+        "title": "Content-Security-Policy (CSP) header missing",
+        "description": "No Content-Security-Policy header returned on: http://127.0.0.1:4000/duplicate-title-1",
+        "current_value": "CSP header missing",
+        "recommended_value": "default-src 'self'"
+      }
+    ]
+  },
+  {
+    "rule_code": "MISSING_OPEN_GRAPH",
+    "category": "social",
+    "severity": "low",
+    "source_file": "services/issueEngine.js",
+    "description": "Missing og:title or og:image tags",
+    "expected_count": 21,
+    "actual_detected_count": 21,
+    "true_positives": 21,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Missing Open Graph meta tags",
+        "description": "Page lacks og:title and og:image meta tags: http://127.0.0.1:4000/missing-title",
+        "current_value": "No Open Graph tags",
+        "recommended_value": "<meta property=\"og:title\" content=\"Page Title\">"
+      },
+      {
+        "title": "Missing Open Graph meta tags",
+        "description": "Page lacks og:title and og:image meta tags: http://127.0.0.1:4000/duplicate-title-1",
+        "current_value": "No Open Graph tags",
+        "recommended_value": "<meta property=\"og:title\" content=\"Page Title\">"
+      }
+    ]
+  },
+  {
+    "rule_code": "MISSING_LANG_ATTRIBUTE",
+    "category": "international",
+    "severity": "low",
+    "source_file": "services/issueEngine.js",
+    "description": "<html> tag lacking lang attribute",
+    "expected_count": 3,
+    "actual_detected_count": 3,
+    "true_positives": 3,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1,
+    "recall": 1,
+    "accuracy_status": "PASS",
+    "sample_evidence": [
+      {
+        "title": "Missing <html lang=\"\"> attribute",
+        "description": "Page HTML tag has no lang attribute: http://127.0.0.1:4000/redirect-301",
+        "current_value": "No lang attribute",
+        "recommended_value": "<html lang=\"en\">"
+      },
+      {
+        "title": "Missing <html lang=\"\"> attribute",
+        "description": "Page HTML tag has no lang attribute: http://127.0.0.1:4000/redirect-302",
+        "current_value": "No lang attribute",
+        "recommended_value": "<html lang=\"en\">"
+      }
+    ]
+  }
+]

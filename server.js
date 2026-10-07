@@ -31,7 +31,14 @@ try {
   }));
 } catch {}
 
-try { const cors = require('cors'); app.use(cors()); } catch {}
+try { 
+  const cors = require('cors'); 
+  const corsOptions = {
+    origin: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',').map(s => s.trim()) : true,
+    credentials: true
+  };
+  app.use(cors(corsOptions)); 
+} catch {}
 try { const compression = require('compression'); app.use(compression()); } catch {}
 try { const morgan = require('morgan'); app.use(morgan('dev')); } catch {}
 
@@ -110,6 +117,7 @@ app.use('/api/admin', require('./routes/admin'));
 app.use('/api/content', require('./routes/content'));
 app.use('/api/automation', require('./routes/automation'));
 app.use('/api/growth', require('./routes/growth'));
+app.use('/api/analytics', require('./routes/analytics'));
 
 // Block direct public static report access
 app.all('/reports/*', (req, res) => {
@@ -138,7 +146,11 @@ app.get('*', (req, res) => {
 // Global error handler
 app.use((err, req, res, next) => {
   console.error('Unhandled error:', err);
-  res.status(500).json({ error: 'Internal server error', message: err.message });
+  const isProd = process.env.NODE_ENV === 'production';
+  res.status(500).json({ 
+    error: 'Internal server error', 
+    message: isProd ? 'An unexpected error occurred. Please contact support.' : (err.message || 'Internal server error') 
+  });
 });
 
 if (require.main === module) {

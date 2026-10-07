@@ -550,8 +550,60 @@ function buildNormalizedAudit(auditId) {
     }
   };
 
+  // Top-performing pages: HTTP 200, fast response (<1000ms), 0 issues, content >= 200 words
+  const topPages = pages
+    .filter(p => p.http_status === 200 && (p.issues_count || 0) === 0 && (p.word_count || 0) >= 200 && (p.response_time || 0) < 1000)
+    .slice(0, 25)
+    .map(p => ({
+      url: p.url,
+      httpStatus: p.http_status,
+      responseTimeMs: p.response_time,
+      wordCount: p.word_count,
+      crawlDepth: p.crawl_depth || 0,
+      issuesCount: p.issues_count || 0
+    }));
+
+  // Underperforming pages: HTTP >= 400, or issues_count >= 2, or response_time >= 2000ms, or thin content
+  const underperformingPages = pages
+    .filter(p => p.http_status >= 400 || (p.issues_count || 0) >= 2 || (p.response_time || 0) >= 2000 || ((p.word_count || 0) < 100 && p.page_type !== 'contact' && p.page_type !== 'legal'))
+    .slice(0, 25)
+    .map(p => ({
+      url: p.url,
+      httpStatus: p.http_status,
+      responseTimeMs: p.response_time,
+      wordCount: p.word_count,
+      crawlDepth: p.crawl_depth || 0,
+      issuesCount: p.issues_count || 0,
+      reasons: [
+        ...(p.http_status >= 400 ? [`HTTP status ${p.http_status}`] : []),
+        ...((p.issues_count || 0) >= 2 ? [`${p.issues_count} SEO issues detected`] : []),
+        ...((p.response_time || 0) >= 2000 ? [`High latency (${p.response_time}ms)`] : []),
+        ...((p.word_count || 0) < 100 && p.page_type !== 'contact' && p.page_type !== 'legal' ? [`Thin content (${p.word_count || 0} words)`] : [])
+      ]
+    }));
+
   // Expose pages.all alias for compatibility with both array and object consumers
   normalizedAudit.pages.all = normalizedAudit.pages;
+  normalizedAudit.pages.topPages = topPages;
+  normalizedAudit.pages.underperformingPages = underperformingPages;
+
+  normalizedAudit.pagePerformance = {
+    topPages,
+    topPagesCount: topPages.length,
+    underperformingPages,
+    underperformingPagesCount: underperformingPages.length,
+    snapshotNote: 'Winning and losing page status requires multi-snapshot comparison (compareAudits) across two distinct audit dates. Single audit snapshots classify pages into top-performing vs underperforming based on latency, HTTP response codes, and issue count.'
+  };
+
+  // ── 9. Traffic Analytics & Search Console Integration ────────────────────
+  try {
+    const analyticsService = require('./analyticsService');
+    normalizedAudit.trafficAnalytics = analyticsService.getOverview(auditId, 'last_30_days');
+    normalizedAudit.searchConsole = analyticsService.getSearchPerformance(auditId, 'last_30_days');
+  } catch (err) {
+    normalizedAudit.trafficAnalytics = { connected: false, status: 'NOT_CONNECTED' };
+    normalizedAudit.searchConsole = { connected: false, status: 'NOT_CONNECTED' };
+  }
 
   return normalizedAudit;
 }

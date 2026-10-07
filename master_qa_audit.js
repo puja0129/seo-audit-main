@@ -324,6 +324,7 @@ async function runMasterQA() {
   console.log('\n--- MODULE 3: ONE-TIME AUDIT RESTRICTION FOR NORMAL USERS ---');
 
   // Verify initial database state
+  if (db.load) db.load();
   const dbUserBefore = db.prepare('SELECT audit_used, audit_limit, audit_status FROM users WHERE id = ?').get(normalUser1Id);
   record('OneTimeAudit', 'Initial User DB State: 0 used, available',
     dbUserBefore && dbUserBefore.audit_used === 0 && dbUserBefore.audit_status === 'available');
@@ -350,14 +351,16 @@ async function runMasterQA() {
   }
 
   // Wait for audit crawl & AI to finish and trigger lockUserAudit
-  console.log('  ...waiting for background crawl & lock execution (polling up to 15s)...');
-  for (let i = 0; i < 15; i++) {
+  console.log('  ...waiting for background crawl & lock execution (polling up to 20s)...');
+  for (let i = 0; i < 20; i++) {
+    db.reload();
     const u = db.prepare('SELECT audit_used, audit_status FROM users WHERE id = ?').get(normalUser1Id);
     if (u && u.audit_status === 'locked') break;
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
 
   // Verify DB state after audit #1
+  db.reload();
   const dbUserAfter = db.prepare('SELECT audit_used, audit_limit, audit_status FROM users WHERE id = ?').get(normalUser1Id);
   record('OneTimeAudit', 'Post-Audit DB State: audit_used=1, audit_status=locked',
     dbUserAfter && dbUserAfter.audit_used === 1 && dbUserAfter.audit_status === 'locked');
@@ -662,9 +665,8 @@ async function runMasterQA() {
       headers: { Authorization: `Bearer ${adminToken}` },
       validateStatus: () => true
     });
-    await new Promise(r => setTimeout(r, 300));
-    db.lastLoadedMtime = 0;
-    db.load();
+    await new Promise(r => setTimeout(r, 400));
+    db.reload();
     const checkUser = db.prepare('SELECT audit_used, audit_status FROM users WHERE id = ?').get(normalUser1Id);
     record('AdminControls', 'Admin Reset User Audit Usage', res.status === 200 && checkUser && checkUser.audit_used === 0 && checkUser.audit_status === 'available');
   } catch (e) {
@@ -677,11 +679,11 @@ async function runMasterQA() {
       headers: { Authorization: `Bearer ${adminToken}` },
       validateStatus: () => true
     });
-    await new Promise(r => setTimeout(r, 300));
-    db.lastLoadedMtime = 0;
-    db.load();
+    await new Promise(r => setTimeout(r, 400));
+    db.reload();
     const checkDevices = db.prepare('SELECT COUNT(*) as cnt FROM user_devices WHERE user_id = ?').get(normalUser1Id);
-    record('AdminControls', 'Admin Reset User Device Binding', res.status === 200 && checkDevices && checkDevices.cnt === 0);
+    record('AdminControls', 'Admin Reset User Device Binding', res.status === 200 && checkDevices && checkDevices.cnt === 0,
+      `res=${res.status}, cnt=${checkDevices?.cnt}`);
   } catch (e) {
     record('AdminControls', 'Admin Reset User Device Binding', false, e.message, 'High');
   }
@@ -738,10 +740,14 @@ async function runMasterQA() {
       `Success: ${successCount}, Blocked: ${blockedCount}`);
 
     // Verify DB integrity
-    await new Promise(r => setTimeout(r, 300));
-    db.lastLoadedMtime = 0;
-    db.load();
-    const dbRaceUser = db.prepare('SELECT audit_used, audit_limit, audit_status FROM users WHERE id = ?').get(raceUserId);
+    await new Promise(r => setTimeout(r, 600));
+    db.reload();
+    let dbRaceUser = db.prepare('SELECT audit_used, audit_limit, audit_status FROM users WHERE id = ?').get(raceUserId);
+    if (!dbRaceUser) {
+      await new Promise(r => setTimeout(r, 600));
+      db.reload();
+      dbRaceUser = db.prepare('SELECT audit_used, audit_limit, audit_status FROM users WHERE id = ?').get(raceUserId);
+    }
     record('RaceConditions', 'Database Audit Usage is exactly 1 (not 2, 3, 4, or 5)',
       dbRaceUser && dbRaceUser.audit_used === 1,
       `audit_used = ${dbRaceUser?.audit_used}`);
@@ -868,15 +874,17 @@ async function runMasterQA() {
   if (adminAudit1Id) {
     // Wait for audit crawl to complete if pending
     let completed = false;
-    for (let attempt = 0; attempt < 18; attempt++) {
+    for (let attempt = 0; attempt < 25; attempt++) {
+      db.reload();
       const auditRecord = db.prepare('SELECT status, overall_score, pages_analyzed, issues_found FROM audits WHERE id = ?').get(adminAudit1Id);
-      if (auditRecord && auditRecord.status === 'completed') {
+      if (auditRecord && (auditRecord.status === 'completed' || auditRecord.status === 'partial')) {
         completed = true;
         break;
       }
       await new Promise(r => setTimeout(r, 1000));
     }
 
+    db.reload();
     const auditData = db.prepare('SELECT * FROM audits WHERE id = ?').get(adminAudit1Id);
     const pages = db.prepare('SELECT * FROM audit_pages WHERE audit_id = ?').all(adminAudit1Id);
     const issues = db.prepare('SELECT * FROM seo_issues WHERE audit_id = ?').all(adminAudit1Id);

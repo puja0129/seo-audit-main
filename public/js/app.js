@@ -4176,6 +4176,74 @@ async function loadAIInsights() {
     console.error('Error loading AI insights:', err);
     const summaryEl = document.getElementById('aiExecutiveSummaryContent');
     if (summaryEl) summaryEl.innerHTML = '<p style="color:var(--critical);">Error loading AI insights. Please try again.</p>';
+  } finally {
+    // Load deterministic Rank Math benchmark additions (independent of third-party AI keys)
+    loadLlmsTxtPreview();
+    loadLinkOpportunities();
+  }
+}
+
+// ─── Rank Math Benchmark: llms.txt Proposal Generator & Validator ─────────────
+async function loadLlmsTxtPreview() {
+  if (!currentAuditId) return;
+  const codeBlock = document.getElementById('llmsTxtCodeBlock');
+  const badge = document.getElementById('llmsTxtValidationBadge');
+  if (codeBlock) codeBlock.textContent = 'Generating compliant llms.txt from real crawled pages...';
+
+  try {
+    const res = await fetch(`/api/audits/${currentAuditId}/llms-txt`);
+    const data = await res.json();
+    if (!data.success) {
+      if (codeBlock) codeBlock.textContent = 'Notice: ' + (data.error || 'Failed to generate llms.txt');
+      return;
+    }
+
+    if (codeBlock) codeBlock.textContent = data.rawMarkdown || '';
+    if (badge && data.validation) {
+      const isVal = data.validation.status === 'Valid';
+      badge.innerHTML = `<span class="pill ${isVal ? 'badge-low' : 'badge-medium'}"><i class="fa-solid ${isVal ? 'fa-check' : 'fa-triangle-exclamation'}"></i> Validation Status: ${escapeHtml(data.validation.status)} (${data.pageCount} Pages Tracked)</span>`;
+    }
+  } catch (err) {
+    if (codeBlock) codeBlock.textContent = 'Error connecting to llms.txt endpoint.';
+  }
+}
+
+function downloadLlmsTxtRaw() {
+  if (!currentAuditId) {
+    showToast('Please select an active audit first.', 'warning');
+    return;
+  }
+  window.open(`/api/audits/${currentAuditId}/llms.txt`, '_blank');
+}
+
+// ─── Rank Math Benchmark: Contextual Internal Link Opportunities ──────────────
+async function loadLinkOpportunities() {
+  if (!currentAuditId) return;
+  const tbody = document.getElementById('linkOpportunitiesTbody');
+  if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1.5rem;">Analyzing link equity and topic mentions...</td></tr>';
+
+  try {
+    const res = await fetch(`/api/audits/${currentAuditId}/link-opportunities`);
+    const data = await res.json();
+    if (!data.success || !data.opportunities || data.opportunities.length === 0) {
+      if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1.5rem; color:var(--secondary);">No link opportunities found or audit has fewer than 2 pages.</td></tr>';
+      return;
+    }
+
+    if (tbody) {
+      tbody.innerHTML = data.opportunities.slice(0, 20).map(o => `
+        <tr>
+          <td><small style="color:var(--text-dark); display:block; font-weight:600;">${escapeHtml(o.sourceTitle || 'Page')}</small><span style="color:var(--secondary); font-size:0.75rem;">${escapeHtml(o.sourceUrl)}</span></td>
+          <td><small style="color:var(--text-dark); display:block; font-weight:600;">${escapeHtml(o.targetTitle || 'Target Page')}</small><span style="color:var(--secondary); font-size:0.75rem;">${escapeHtml(o.targetUrl)}</span></td>
+          <td><span class="pill badge-low" style="font-size:0.78rem;">${escapeHtml(o.suggestedAnchor)}</span></td>
+          <td style="text-align:center;"><strong>${o.currentInboundLinks}</strong></td>
+          <td style="text-align:center;"><span class="badge badge-high">${o.relevanceScore}%</span></td>
+          <td style="font-size:0.82rem; color:var(--secondary);">${escapeHtml(o.rationale)}</td>
+        </tr>
+      `).join('');
+    }
+  } catch (err) {
+    if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1.5rem; color:var(--critical);">Failed to load link opportunities.</td></tr>';
   }
 }
 
@@ -7419,73 +7487,596 @@ window.runAutomationWorkflow = runAutomationWorkflow;
 window.viewWorkflowExecutionLogs = viewWorkflowExecutionLogs;
 window.closeWorkflowLogsModal = closeWorkflowLogsModal;
 
-// ─── Phase F: Website Intelligence Hub ───────────────────────────────
+// ─── Phase F: Website Intelligence & Traffic Analytics Hub ──────────────────
+let wiCurrentTab = 'overview';
+let wiTrafficTrendChart = null;
+let wiCurrentTrendMetric = 'sessions';
+
+function switchWiTab(tabKey) {
+  wiCurrentTab = tabKey;
+  const tabs = ['overview', 'traffic', 'search', 'correlation', 'behavior', 'conversions', 'ai', 'connections'];
+  tabs.forEach(t => {
+    const pane = document.getElementById(`wi-pane-${t}`);
+    const btn = document.getElementById(`tabBtn-wi-${t}`);
+    if (pane) pane.style.display = (t === tabKey) ? 'block' : 'none';
+    if (btn) {
+      if (t === tabKey) btn.classList.add('active');
+      else btn.classList.remove('active');
+    }
+  });
+
+  if (tabKey === 'correlation') loadWiCorrelationData();
+  if (tabKey === 'traffic') loadWiTrafficData();
+  if (tabKey === 'search') loadWiSearchData();
+  if (tabKey === 'behavior') loadWiBehaviorData();
+  if (tabKey === 'conversions') loadWiConversionData();
+  if (tabKey === 'ai') loadWiAiData();
+}
+window.switchWiTab = switchWiTab;
+
+function onWiDateRangeChanged() {
+  loadWebsiteIntelligenceView();
+}
+window.onWiDateRangeChanged = onWiDateRangeChanged;
+
+async function syncWebsiteAnalytics() {
+  if (!currentAuditId) return;
+  const btn = document.getElementById('btnSyncAnalytics');
+  if (btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Syncing...</span>';
+  try {
+    const res = await fetch(`/api/analytics/sync/${currentAuditId}`, {
+      method: 'POST',
+      headers: getAuthHeaders()
+    });
+    const data = await res.json();
+    if (data.success) {
+      if (window.Swal) Swal.fire({ icon: 'success', title: 'Analytics Synced', text: 'Live provider metrics synchronized successfully.', timer: 2000, showConfirmButton: false });
+      loadWebsiteIntelligenceView();
+    } else {
+      if (window.Swal) Swal.fire({ icon: 'info', title: 'Sync Status', text: data.message || 'No active provider credentials configured.' });
+    }
+  } catch (err) {
+    console.warn('Analytics sync error:', err.message);
+  } finally {
+    if (btn) btn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> <span>Sync Analytics</span>';
+  }
+}
+window.syncWebsiteAnalytics = syncWebsiteAnalytics;
+
+async function saveProviderConnection(provider) {
+  if (!currentAuditId) return;
+  let propertyId = '';
+  if (provider === 'ga4') propertyId = (document.getElementById('connInputGa4Property')?.value || '').trim();
+  else if (provider === 'gsc') propertyId = (document.getElementById('connInputGscProperty')?.value || '').trim();
+  else if (provider === 'clarity') propertyId = (document.getElementById('connInputClarityProperty')?.value || '').trim();
+
+  if (!propertyId) {
+    if (window.Swal) Swal.fire({ icon: 'warning', title: 'Property ID Required', text: 'Please enter a valid property or project identifier.' });
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/analytics/connections', {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        auditId: currentAuditId,
+        websiteDomain: currentAuditData?.domain || '',
+        provider,
+        propertyId,
+        propertyName: propertyId
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      if (window.Swal) Swal.fire({ icon: 'success', title: 'Connection Saved', text: `${provider.toUpperCase()} property registered.`, timer: 1800, showConfirmButton: false });
+      loadWebsiteIntelligenceView();
+    } else {
+      if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: data.error || 'Failed to save connection' });
+    }
+  } catch (err) {
+    console.error('Error saving connection:', err);
+  }
+}
+window.saveProviderConnection = saveProviderConnection;
+
 async function loadWebsiteIntelligenceView() {
   if (!currentAuditData) return;
-
   const a = currentAuditData;
+  const dateRange = document.getElementById('wiDateRangeSelect')?.value || 'last_30_days';
+
   document.getElementById('hubDomainDisplay').textContent = a.domain || a.url;
   document.getElementById('hubGlobalScore').textContent = (a.overall_score || 0) + '/100';
-  
-  // Set Technical
+
+  // Set Technical & Content Overview
   document.getElementById('hubTechScore').textContent = a.technical_score || 0;
   document.getElementById('hubIndexScore').textContent = a.indexability_score || 0;
   document.getElementById('hubTotalIssues').textContent = a.issues_found || 0;
-
-  // Set Content
   document.getElementById('hubContentScore').textContent = a.content_score || 0;
   document.getElementById('hubPagesCount').textContent = a.pages_analyzed || 0;
+  document.getElementById('hubLastAudit').textContent = new Date(a.created_at).toLocaleDateString();
+  document.getElementById('hubStatus').textContent = (a.status || 'READY').toUpperCase();
 
-  // Load Detailed CWV and AI from detailed checks if possible, otherwise rely on AI analysis cache
+  // Load CWV metrics from checks if available
   try {
-    const token = localStorage.getItem('token');
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    
-    // Attempt to load detailed benchmark checks
-    const checkRes = await fetch(`/api/audits/${a.id}/checks`, { headers });
+    const checkRes = await fetch(`/api/audits/${a.id}/checks`, { headers: getAuthHeaders() });
     if (checkRes.ok) {
       const data = await checkRes.json();
       if (data.checks && data.checks.length > 0) {
-         const cwvChecks = data.checks.filter(c => c.category === 'Core Web Vitals');
-         const lcp = cwvChecks.find(c => c.check_code === 'CWV_LCP');
-         const fid = cwvChecks.find(c => c.check_code === 'CWV_FID');
-         const cls = cwvChecks.find(c => c.check_code === 'CWV_CLS');
-         
-         if (lcp) document.getElementById('hubLcp').textContent = lcp.actual_value || '--';
-         if (fid) document.getElementById('hubFid').textContent = fid.actual_value || '--';
-         if (cls) document.getElementById('hubCls').textContent = cls.actual_value || '--';
+        const cwvChecks = data.checks.filter(c => c.category === 'Core Web Vitals');
+        const lcp = cwvChecks.find(c => c.check_code === 'CWV_LCP');
+        const fid = cwvChecks.find(c => c.check_code === 'CWV_FID');
+        const cls = cwvChecks.find(c => c.check_code === 'CWV_CLS');
+        if (lcp) document.getElementById('hubLcp').textContent = lcp.actual_value || '--';
+        if (fid) document.getElementById('hubFid').textContent = fid.actual_value || '--';
+        if (cls) document.getElementById('hubCls').textContent = cls.actual_value || '--';
       }
     }
-  } catch (err) {
-    console.warn('Failed to fetch detailed checks for intelligence hub', err);
-  }
+  } catch (err) {}
 
-  // Competitor & Backlinks summary placeholder
-  document.getElementById('hubBacklinks').textContent = 'API required';
-  document.getElementById('hubCompetitors').textContent = 'API required';
-  
-  // Audit Meta
-  document.getElementById('hubLastAudit').textContent = new Date(a.created_at).toLocaleDateString();
-  document.getElementById('hubStatus').textContent = a.status.toUpperCase();
-
-  // Load AI Analysis summary snippet
+  // Fetch connections and update badges
   try {
-    const token = localStorage.getItem('token');
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    const res = await fetch(`/api/ai/insights/${a.id}`, { headers });
-    if (res.ok) {
-      const insight = await res.json();
-      if (insight.ai_score) document.getElementById('hubAiScore').textContent = insight.ai_score;
-      if (insight.executive_summary) {
-        let snippet = insight.executive_summary.substring(0, 80) + '...';
-        document.getElementById('hubAiSummary').textContent = snippet;
+    const connRes = await fetch(`/api/analytics/connections/${a.id}`, { headers: getAuthHeaders() });
+    if (connRes.ok) {
+      const connData = await connRes.json();
+      const conns = connData.connections || [];
+      const ga4Conn = conns.find(c => c.provider === 'ga4');
+      const gscConn = conns.find(c => c.provider === 'gsc' || c.provider === 'google_search_console');
+      const clarityConn = conns.find(c => c.provider === 'clarity');
+
+      // Update Top Status Pills
+      const ga4Pill = document.getElementById('wiStatusGa4');
+      const gscPill = document.getElementById('wiStatusGsc');
+      const clarityPill = document.getElementById('wiStatusClarity');
+
+      if (ga4Pill) {
+        if (ga4Conn && ga4Conn.connection_status === 'connected') {
+          ga4Pill.className = 'pill badge-success';
+          ga4Pill.innerHTML = '<i class="fa-brands fa-google"></i> GA4: Connected';
+        } else {
+          ga4Pill.className = 'pill badge-low';
+          ga4Pill.innerHTML = '<i class="fa-brands fa-google"></i> GA4: Not Connected';
+        }
+      }
+
+      if (gscPill) {
+        if (gscConn && gscConn.connection_status === 'connected') {
+          gscPill.className = 'pill badge-success';
+          gscPill.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i> GSC: Connected';
+        } else {
+          gscPill.className = 'pill badge-low';
+          gscPill.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i> GSC: Not Connected';
+        }
+      }
+
+      if (clarityPill) {
+        if (clarityConn && clarityConn.connection_status === 'connected') {
+          clarityPill.className = 'pill badge-success';
+          clarityPill.innerHTML = '<i class="fa-brands fa-microsoft"></i> Clarity: Connected';
+        } else {
+          clarityPill.className = 'pill badge-low';
+          clarityPill.innerHTML = '<i class="fa-brands fa-microsoft"></i> Clarity: Not Connected';
+        }
+      }
+
+      // Update Connection Form Badges & Values
+      const cardGa4 = document.getElementById('cardBadgeGa4');
+      if (cardGa4) {
+        cardGa4.textContent = ga4Conn ? ga4Conn.connection_status.toUpperCase() : 'Not Connected';
+        cardGa4.className = `pill badge-${ga4Conn ? 'success' : 'low'}`;
+        if (ga4Conn?.property_id && document.getElementById('connInputGa4Property')) {
+          document.getElementById('connInputGa4Property').value = ga4Conn.property_id;
+        }
+      }
+
+      const cardGsc = document.getElementById('cardBadgeGsc');
+      if (cardGsc) {
+        cardGsc.textContent = gscConn ? gscConn.connection_status.toUpperCase() : 'Not Connected';
+        cardGsc.className = `pill badge-${gscConn ? 'success' : 'low'}`;
+        if (gscConn?.property_id && document.getElementById('connInputGscProperty')) {
+          document.getElementById('connInputGscProperty').value = gscConn.property_id;
+        }
+      }
+
+      const cardClarity = document.getElementById('cardBadgeClarity');
+      if (cardClarity) {
+        cardClarity.textContent = clarityConn ? clarityConn.connection_status.toUpperCase() : 'Not Connected';
+        cardClarity.className = `pill badge-${clarityConn ? 'success' : 'low'}`;
+        if (clarityConn?.property_id && document.getElementById('connInputClarityProperty')) {
+          document.getElementById('connInputClarityProperty').value = clarityConn.property_id;
+        }
+      }
+
+      // Freshness
+      const latestSync = conns.map(c => c.last_sync_at).filter(Boolean).sort().reverse()[0];
+      const syncDisplay = document.getElementById('wiLastSyncDisplay');
+      if (syncDisplay) {
+        syncDisplay.textContent = latestSync ? `Last synced: ${new Date(latestSync).toLocaleString()}` : 'Last synced: Never';
       }
     }
-  } catch (err) {
-    // Ignore error
-  }
+  } catch (err) {}
+
+  // Load sub-modules according to active tab
+  loadWiTrafficData();
+  loadWiSearchData();
+  loadWiBehaviorData();
+  loadWiConversionData();
+  loadWiAiData();
 }
 window.loadWebsiteIntelligenceView = loadWebsiteIntelligenceView;
+
+async function loadWiTrafficData() {
+  if (!currentAuditId) return;
+  const dateRange = document.getElementById('wiDateRangeSelect')?.value || 'last_30_days';
+  try {
+    const res = await fetch(`/api/analytics/overview/${currentAuditId}?date_range=${dateRange}`, { headers: getAuthHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      const emptyState = document.getElementById('wiTrafficEmptyState');
+      const content = document.getElementById('wiTrafficContent');
+
+      if (!data.connected) {
+        if (emptyState) emptyState.style.display = 'block';
+        if (content) content.style.display = 'none';
+        return;
+      }
+
+      if (emptyState) emptyState.style.display = 'none';
+      if (content) content.style.display = 'block';
+
+      const m = data.metrics || {};
+      document.getElementById('wiKpiUsers').textContent = (m.totalUsers || 0).toLocaleString();
+      document.getElementById('wiKpiNewUsers').textContent = `${(m.newUsers || 0).toLocaleString()} new users`;
+      document.getElementById('wiKpiSessions').textContent = (m.sessions || 0).toLocaleString();
+      document.getElementById('wiKpiEngagedSessions').textContent = `${(m.engagedSessions || 0).toLocaleString()} engaged sessions`;
+      document.getElementById('wiKpiPageViews').textContent = (m.pageViews || 0).toLocaleString();
+      document.getElementById('wiKpiEngagementRate').textContent = `${m.engagementRate || 0}%`;
+      document.getElementById('wiKpiConversions').textContent = `${(m.conversions || 0).toLocaleString()} total conversions`;
+
+      // Load Trend Chart
+      loadWiTrafficTrend();
+
+      // Load Channels
+      loadWiTrafficChannels();
+    }
+  } catch (err) {
+    console.error('Error loading traffic data:', err);
+  }
+}
+
+async function loadWiTrafficTrend() {
+  if (!currentAuditId) return;
+  const dateRange = document.getElementById('wiDateRangeSelect')?.value || 'last_30_days';
+  try {
+    const res = await fetch(`/api/analytics/trends/${currentAuditId}?date_range=${dateRange}&metric=${wiCurrentTrendMetric}`, { headers: getAuthHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      const points = data.trend || [];
+      const labels = points.map(p => p.date);
+      const values = points.map(p => p.value);
+      renderWiTrendChart(labels, values, wiCurrentTrendMetric.toUpperCase());
+    }
+  } catch (err) {}
+}
+
+function changeWiTrendMetric(metric) {
+  wiCurrentTrendMetric = metric;
+  ['sessions', 'users', 'page_views', 'conversions'].forEach(m => {
+    const btn = document.getElementById(`btnTrend${m === 'page_views' ? 'PageViews' : m.charAt(0).toUpperCase() + m.slice(1)}`);
+    if (btn) {
+      if (m === metric) btn.classList.add('active');
+      else btn.classList.remove('active');
+    }
+  });
+  loadWiTrafficTrend();
+}
+window.changeWiTrendMetric = changeWiTrendMetric;
+
+function renderWiTrendChart(labels, data, label) {
+  const canvas = document.getElementById('wiTrafficTrendCanvas');
+  if (!canvas || !window.Chart) return;
+  const ctx = canvas.getContext('2d');
+
+  if (wiTrafficTrendChart) {
+    wiTrafficTrendChart.destroy();
+  }
+
+  wiTrafficTrendChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels.length > 0 ? labels : ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5'],
+      datasets: [{
+        label: label,
+        data: data.length > 0 ? data : [0, 0, 0, 0, 0],
+        borderColor: '#2563EB',
+        backgroundColor: 'rgba(37, 99, 235, 0.08)',
+        fill: true,
+        tension: 0.3,
+        borderWidth: 2,
+        pointRadius: 3
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: { beginAtZero: true, grid: { color: 'rgba(148, 163, 184, 0.1)' } },
+        x: { grid: { display: false } }
+      },
+      plugins: {
+        legend: { display: false }
+      }
+    }
+  });
+}
+
+async function loadWiTrafficChannels() {
+  if (!currentAuditId) return;
+  const dateRange = document.getElementById('wiDateRangeSelect')?.value || 'last_30_days';
+  try {
+    const res = await fetch(`/api/analytics/sources/${currentAuditId}?date_range=${dateRange}`, { headers: getAuthHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      const tbody = document.getElementById('wiChannelsTbody');
+      if (tbody && data.channels && data.channels.length > 0) {
+        const total = data.channels.reduce((s, c) => s + (c.sessions || 0), 0) || 1;
+        tbody.innerHTML = data.channels.map(c => `
+          <tr>
+            <td><strong>${escapeHtml(c.channel)}</strong></td>
+            <td>${(c.users || 0).toLocaleString()}</td>
+            <td>${(c.sessions || 0).toLocaleString()}</td>
+            <td>${(c.conversions || 0).toLocaleString()}</td>
+            <td>${Math.round(((c.sessions || 0) / total) * 100)}%</td>
+          </tr>
+        `).join('');
+      }
+    }
+  } catch (err) {}
+}
+
+async function loadWiSearchData() {
+  if (!currentAuditId) return;
+  const dateRange = document.getElementById('wiDateRangeSelect')?.value || 'last_30_days';
+  try {
+    const res = await fetch(`/api/analytics/search-performance/${currentAuditId}?date_range=${dateRange}`, { headers: getAuthHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      const emptyState = document.getElementById('wiSearchEmptyState');
+      const content = document.getElementById('wiSearchContent');
+
+      if (!data.connected) {
+        if (emptyState) emptyState.style.display = 'block';
+        if (content) content.style.display = 'none';
+        return;
+      }
+
+      if (emptyState) emptyState.style.display = 'none';
+      if (content) content.style.display = 'block';
+
+      const m = data.metrics || {};
+      document.getElementById('wiKpiClicks').textContent = (m.totalClicks || 0).toLocaleString();
+      document.getElementById('wiKpiImpressions').textContent = (m.totalImpressions || 0).toLocaleString();
+      document.getElementById('wiKpiAvgCtr').textContent = `${m.averageCtr || 0}%`;
+      document.getElementById('wiKpiAvgPosition').textContent = m.averagePosition || '0.0';
+
+      // Opportunity Queries
+      const oppTbody = document.getElementById('wiOpportunityQueriesTbody');
+      if (oppTbody && data.opportunityQueries) {
+        if (data.opportunityQueries.length === 0) {
+          oppTbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--secondary);">No opportunity queries detected in this period</td></tr>';
+        } else {
+          oppTbody.innerHTML = data.opportunityQueries.map(q => `
+            <tr>
+              <td><strong>${escapeHtml(q.query)}</strong></td>
+              <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"><a href="${escapeHtml(q.page_url)}" target="_blank" style="color: var(--primary);">${escapeHtml(q.page_url)}</a></td>
+              <td>${(q.impressions || 0).toLocaleString()}</td>
+              <td>${(q.clicks || 0).toLocaleString()}</td>
+              <td><span class="pill badge-warning">${q.ctr || 0}%</span></td>
+              <td><span class="pill badge-low">Pos ${q.position || '--'}</span></td>
+              <td><button type="button" class="btn btn-sm btn-secondary" onclick="generateAiH1('${escapeHtml(q.query)}')">Optimize</button></td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      // Top Queries Table
+      const topTbody = document.getElementById('wiTopQueriesTbody');
+      if (topTbody && data.topQueries) {
+        if (data.topQueries.length === 0) {
+          topTbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--secondary);">No search queries available</td></tr>';
+        } else {
+          topTbody.innerHTML = data.topQueries.map(q => `
+            <tr>
+              <td><strong>${escapeHtml(q.query)}</strong></td>
+              <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(q.page_url)}</td>
+              <td>${(q.clicks || 0).toLocaleString()}</td>
+              <td>${(q.impressions || 0).toLocaleString()}</td>
+              <td>${q.ctr || 0}%</td>
+              <td>${q.position || '--'}</td>
+            </tr>
+          `).join('');
+        }
+      }
+    }
+  } catch (err) {}
+}
+
+async function loadWiCorrelationData() {
+  if (!currentAuditId) return;
+  const tbody = document.getElementById('wiCorrelationTbody');
+  if (tbody) tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--secondary); padding: 2rem;">Loading correlation matrix...</td></tr>';
+  try {
+    const res = await fetch(`/api/analytics/correlation/${currentAuditId}`, { headers: getAuthHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      const pages = data.correlatedPages || [];
+      if (tbody) {
+        if (pages.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--secondary); padding: 2rem;">No audit pages available for correlation analysis</td></tr>';
+        } else {
+          tbody.innerHTML = pages.map(p => {
+            const badgeClass = p.seoScore >= 80 ? 'badge-success' : (p.seoScore >= 60 ? 'badge-warning' : 'badge-critical');
+            return `
+              <tr>
+                <td style="max-width: 280px;">
+                  <strong style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(p.title)}">${escapeHtml(p.title)}</strong>
+                  <span style="font-size: 0.75rem; color: var(--secondary); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(p.url)}</span>
+                </td>
+                <td><span class="pill ${badgeClass}">${p.seoScore}</span></td>
+                <td><span class="pill badge-${p.isIndexable ? 'success' : 'low'}">${p.isIndexable ? 'Yes' : 'No'}</span></td>
+                <td>${(p.organicClicks || 0).toLocaleString()}</td>
+                <td>${(p.organicImpressions || 0).toLocaleString()}</td>
+                <td>${p.ctr != null ? p.ctr + '%' : '--'}</td>
+                <td>${p.averagePosition != null ? p.averagePosition : '--'}</td>
+                <td>${(p.pageViews || 0).toLocaleString()}</td>
+                <td>${(p.conversions || 0).toLocaleString()}</td>
+                <td><span class="pill badge-${p.opportunityLabel.includes('Risk') ? 'critical' : (p.opportunityLabel.includes('High') ? 'warning' : 'low')}">${escapeHtml(p.opportunityLabel)}</span></td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Error loading correlation data:', err);
+  }
+}
+window.loadWiCorrelationData = loadWiCorrelationData;
+
+async function loadWiBehaviorData() {
+  if (!currentAuditId) return;
+  try {
+    const res = await fetch(`/api/analytics/visitor-behavior/${currentAuditId}`, { headers: getAuthHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      const emptyState = document.getElementById('wiBehaviorEmptyState');
+      const content = document.getElementById('wiBehaviorContent');
+
+      if (!data.connected) {
+        if (emptyState) emptyState.style.display = 'block';
+        if (content) content.style.display = 'none';
+        return;
+      }
+
+      if (emptyState) emptyState.style.display = 'none';
+      if (content) content.style.display = 'block';
+
+      const b = data.behavior || {};
+      document.getElementById('wiKpiRageClicks').textContent = `${b.rageClicksRate || 0}%`;
+      document.getElementById('wiKpiDeadClicks').textContent = `${b.deadClicksRate || 0}%`;
+      document.getElementById('wiKpiScrollDepth').textContent = `${b.averageScrollDepth || 0}%`;
+      if (b.deepLinkToDashboard && document.getElementById('wiClarityDeepLink')) {
+        document.getElementById('wiClarityDeepLink').href = b.deepLinkToDashboard;
+      }
+    }
+  } catch (err) {}
+}
+
+async function loadWiConversionData() {
+  if (!currentAuditId) return;
+  const dateRange = document.getElementById('wiDateRangeSelect')?.value || 'last_30_days';
+  try {
+    const res = await fetch(`/api/analytics/conversions/${currentAuditId}?date_range=${dateRange}`, { headers: getAuthHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      document.getElementById('wiFunnelConversions').textContent = (data.totalConversions || 0).toLocaleString();
+      document.getElementById('wiFunnelLeads').textContent = (data.connectedLeadsCount || 0).toLocaleString();
+
+      // Funnel sessions & engaged from traffic KPI if present
+      document.getElementById('wiFunnelSessions').textContent = document.getElementById('wiKpiSessions')?.textContent || '0';
+      document.getElementById('wiFunnelEngaged').textContent = document.getElementById('wiKpiEngagedSessions')?.textContent.split(' ')[0] || '0';
+
+      // Converting Sources
+      const convTbody = document.getElementById('wiConvertingSourcesTbody');
+      if (convTbody && data.convertingSources) {
+        if (data.convertingSources.length === 0) {
+          convTbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--secondary);">No conversion events recorded</td></tr>';
+        } else {
+          convTbody.innerHTML = data.convertingSources.map(c => `
+            <tr>
+              <td><strong>${escapeHtml(c.channel)}</strong></td>
+              <td>${(c.sessions || 0).toLocaleString()}</td>
+              <td>${(c.conversions || 0).toLocaleString()}</td>
+              <td>${c.sessions > 0 ? ((c.conversions / c.sessions) * 100).toFixed(1) + '%' : '0%'}</td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      // Connected CRM Leads
+      const leadsTbody = document.getElementById('wiConnectedLeadsTbody');
+      if (leadsTbody && data.leads) {
+        if (data.leads.length === 0) {
+          leadsTbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--secondary);">No CRM leads associated with this domain</td></tr>';
+        } else {
+          leadsTbody.innerHTML = data.leads.map(l => `
+            <tr>
+              <td><strong>${escapeHtml(l.name)}</strong></td>
+              <td>${escapeHtml(l.company || '--')}</td>
+              <td>${escapeHtml(l.website || '--')}</td>
+              <td><span class="pill badge-low">${escapeHtml(l.source || 'Organic')}</span></td>
+              <td><span class="pill badge-high">${l.lead_score || 0}</span></td>
+              <td><span class="pill badge-success">${escapeHtml(l.status || 'New')}</span></td>
+            </tr>
+          `).join('');
+        }
+      }
+    }
+  } catch (err) {}
+}
+
+async function loadWiAiData() {
+  if (!currentAuditId) return;
+  try {
+    const res = await fetch(`/api/analytics/ai-insights/${currentAuditId}`, { headers: getAuthHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      const container = document.getElementById('wiAiContainer');
+      if (!container) return;
+
+      const items = [];
+      if (data.anomalies && data.anomalies.length > 0) {
+        data.anomalies.forEach(a => {
+          items.push(`
+            <div class="card" style="padding: 1.25rem; border-left: 4px solid var(--critical); background: linear-gradient(135deg, rgba(239, 68, 68, 0.04), transparent);">
+              <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                <span class="pill badge-critical">${escapeHtml(a.severity || 'CRITICAL')}</span>
+                <strong style="color: var(--text-dark);">${escapeHtml(a.title)}</strong>
+              </div>
+              <p style="font-size: 0.85rem; color: var(--secondary); margin-bottom: 0.5rem;">${escapeHtml(a.description)}</p>
+              ${a.affectedPages ? `<div style="font-size: 0.75rem; color: var(--text-dark);">Affected: ${a.affectedPages.map(p => `<code>${escapeHtml(p)}</code>`).join(' ')}</div>` : ''}
+            </div>
+          `);
+        });
+      }
+
+      if (data.insights && data.insights.length > 0) {
+        data.insights.forEach(ins => {
+          items.push(`
+            <div class="card" style="padding: 1.25rem; border-left: 4px solid var(--primary);">
+              <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                <span class="pill badge-high">${escapeHtml(ins.type || 'INSIGHT')}</span>
+                <strong style="color: var(--text-dark);">${escapeHtml(ins.title)}</strong>
+              </div>
+              <p style="font-size: 0.85rem; color: var(--secondary); margin-bottom: 0.5rem;">${escapeHtml(ins.description)}</p>
+              ${ins.recommendation ? `<div style="font-size: 0.8rem; color: var(--primary); font-weight: 600;"><i class="fa-solid fa-lightbulb"></i> ${escapeHtml(ins.recommendation)}</div>` : ''}
+            </div>
+          `);
+        });
+      }
+
+      if (items.length === 0) {
+        container.innerHTML = `
+          <div class="card" style="padding: 2rem; text-align: center;">
+            <p style="color: var(--secondary); margin: 0;">${escapeHtml(data.message || 'No traffic anomalies detected. Connect live providers to enable AI growth recommendations.')}</p>
+          </div>
+        `;
+      } else {
+        container.innerHTML = items.join('');
+      }
+    }
+  } catch (err) {}
+}
 
 // ─── Phase G & H: Gap Analysis & Cannibalization ────────────────────────
 async function fetchCannibalizationData() {

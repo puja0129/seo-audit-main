@@ -1,0 +1,452 @@
+[
+  {
+    "check_code": "TECH_HTTP_STATUS_200",
+    "category": "Technical SEO",
+    "subcategory": "Crawlability",
+    "name": "HTTP 200 Success Rate",
+    "raw_status": "pages200Ratio === 1 ? 'PASS' : (pages200Ratio >= 0.85 ? 'WARNING' : 'FAIL')",
+    "raw_severity": "pages200Ratio < 0.7 ? 'CRITICAL' : 'HIGH'",
+    "description": "Percentage of discovered internal URLs that return a successful HTTP 200 OK status code."
+  },
+  {
+    "check_code": "TECH_NO_404",
+    "category": "Technical SEO",
+    "subcategory": "Status Codes",
+    "name": "404 Client Errors",
+    "raw_status": "pages404.length === 0 ? 'PASS' : 'FAIL'",
+    "raw_severity": "pages404.length > 5 ? 'HIGH' : 'MEDIUM'",
+    "description": "Detects internal URLs returning HTTP 404 Not Found."
+  },
+  {
+    "check_code": "TECH_NO_5XX",
+    "category": "Technical SEO",
+    "subcategory": "Status Codes",
+    "name": "5xx Server Errors",
+    "raw_status": "pages5xx.length === 0 ? 'PASS' : 'FAIL'",
+    "raw_severity": "'CRITICAL'",
+    "description": "Internal URLs returning HTTP 500, 502, 503, or 504 server errors."
+  },
+  {
+    "check_code": "TECH_REDIRECT_CHAINS",
+    "category": "Technical SEO",
+    "subcategory": "Redirects",
+    "name": "Redirect Chains & Loops",
+    "raw_status": "redirectChains.length === 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "'MEDIUM'",
+    "description": "URLs with more than 2 redirect hops before reaching final destination."
+  },
+  {
+    "check_code": "TECH_TEMP_302_REDIRECT",
+    "category": "Technical SEO",
+    "subcategory": "Redirects",
+    "name": "Temporary 302 Redirects vs Permanent 301",
+    "raw_status": "temp302Pages.length === 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "'MEDIUM'",
+    "description": "URLs returning HTTP 302 Found (Temporary Redirect) instead of permanent 301 Moved Permanently."
+  },
+  {
+    "check_code": "TECH_ROBOTS_EXISTS",
+    "category": "Technical SEO",
+    "subcategory": "Robots.txt",
+    "name": "robots.txt Presence & Accessibility",
+    "raw_status": "robotsExists ? 'PASS' : 'WARNING'",
+    "raw_severity": "'HIGH'",
+    "description": "Verifies robots.txt exists and is accessible at the root domain."
+  },
+  {
+    "check_code": "TECH_ROBOTS_NOT_BLOCKING_ALL",
+    "category": "Technical SEO",
+    "subcategory": "Robots.txt",
+    "name": "robots.txt Not Blocking Entire Site",
+    "raw_status": "!robotsBlockAll ? 'PASS' : 'FAIL'",
+    "raw_severity": "'CRITICAL'",
+    "description": "Ensures robots.txt does not contain Disallow: / blocking all search engines."
+  },
+  {
+    "check_code": "TECH_SITEMAP_EXISTS",
+    "category": "Technical SEO",
+    "subcategory": "Sitemaps",
+    "name": "XML Sitemap Availability",
+    "raw_status": "sitemapExists ? 'PASS' : 'WARNING'",
+    "raw_severity": "'HIGH'",
+    "description": "Verifies an XML sitemap is accessible at standard locations or referenced in robots.txt."
+  },
+  {
+    "check_code": "TECH_SITEMAP_NO_404",
+    "category": "Technical SEO",
+    "subcategory": "Sitemaps",
+    "name": "XML Sitemap URL Cleanliness (No 404s)",
+    "raw_status": "sitemapBroken === 0 ? 'PASS' : 'FAIL'",
+    "raw_severity": "'HIGH'",
+    "description": "Checks whether URLs listed in sitemap return HTTP 200 instead of 404 errors."
+  },
+  {
+    "check_code": "TECH_ORPHAN_PAGES",
+    "category": "Technical SEO",
+    "subcategory": "Internal Links",
+    "name": "Orphan Pages (0 Inbound Internal Links)",
+    "raw_status": "orphanPages.length === 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "sitemapOrphans.length > 0 ? 'HIGH' : 'MEDIUM'",
+    "description": "Detects indexable pages that have zero internal links pointing to them from other pages, distinguishing sitemap-declared URLs."
+  },
+  {
+    "check_code": "TECH_CRAWL_DEPTH",
+    "category": "Technical SEO",
+    "subcategory": "Architecture",
+    "name": "Crawl Depth (>3 Clicks from Homepage)",
+    "raw_status": "deepPages.length === 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "'MEDIUM'",
+    "description": "Pages requiring more than 3 clicks from homepage to reach."
+  },
+  {
+    "check_code": "TECH_CLEAN_URLS",
+    "category": "Technical SEO",
+    "subcategory": "URL Structure",
+    "name": "Clean URLs (No Tracking / Session Params)",
+    "raw_status": "paramPages.length === 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "'MEDIUM'",
+    "description": "Verifies internal links do not contain UTM or session tracking parameters."
+  },
+  {
+    "check_code": "TECH_CHARSET",
+    "category": "Technical SEO",
+    "subcategory": "HTML Standards",
+    "name": "Character Encoding Declaration (UTF-8)",
+    "raw_status": "missingCharset.length === 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "'LOW'",
+    "description": "Ensures every HTML document explicitly declares <meta charset="
+  },
+  {
+    "check_code": "INDEX_META_ROBOTS_NOINDEX",
+    "category": "Indexability",
+    "subcategory": "Directives",
+    "name": "noindex Directives",
+    "raw_status": "noindexPages.length === 0 ? 'PASS' : (noindexPages.length < 5 ? 'WARNING' : 'FAIL')",
+    "raw_severity": "noindexPages.length > 5 ? 'HIGH' : 'INFO'",
+    "description": "Identifies pages that carry a "
+  },
+  {
+    "check_code": "INDEX_CANONICAL_PRESENT",
+    "category": "Indexability",
+    "subcategory": "Canonicalization",
+    "name": "Canonical Tag Presence",
+    "raw_status": "missingCanonical.length === 0 ? 'PASS' : (missingCanonical.length <= 2 ? 'WARNING' : 'FAIL')",
+    "raw_severity": "'HIGH'",
+    "description": "Checks that all crawled pages declare a rel="
+  },
+  {
+    "check_code": "INDEX_SELF_CANONICAL",
+    "category": "Indexability",
+    "subcategory": "Canonicalization",
+    "name": "Canonical URL Target Match",
+    "raw_status": "canonicalMismatch.length === 0 ? 'PASS' : 'INFO'",
+    "raw_severity": "'LOW'",
+    "description": "Verifies whether pages point to themselves (self-canonical) or designate an alternate master URL."
+  },
+  {
+    "check_code": "INDEX_CANONICAL_MULTIPLE",
+    "category": "Indexability",
+    "subcategory": "Canonicalization",
+    "name": "Multiple Canonical Tags",
+    "raw_status": "multipleCanonicals.length === 0 ? 'PASS' : 'FAIL'",
+    "raw_severity": "'HIGH'",
+    "description": "Ensures no page contains more than one rel="
+  },
+  {
+    "check_code": "TITLE_EXISTS",
+    "category": "On-Page SEO",
+    "subcategory": "Title Tag",
+    "name": "Page Title Tag Presence",
+    "raw_status": "missingTitle.length === 0 ? 'PASS' : 'FAIL'",
+    "raw_severity": "'CRITICAL'",
+    "description": "Checks that every page has an HTML <title> tag."
+  },
+  {
+    "check_code": "TITLE_LENGTH",
+    "category": "On-Page SEO",
+    "subcategory": "Title Tag",
+    "name": "Title Tag Character Length (20-60 characters)",
+    "raw_status": "badLengthTitles.length === 0 ? 'PASS' : (badLengthTitles.length <= 3 ? 'WARNING' : 'FAIL')",
+    "raw_severity": "'HIGH'",
+    "description": "Evaluates page titles against Google\\"
+  },
+  {
+    "check_code": "TITLE_DUPLICATE",
+    "category": "On-Page SEO",
+    "subcategory": "Title Tag",
+    "name": "Unique Page Title Tags",
+    "raw_status": "duplicateTitles.length === 0 ? 'PASS' : 'FAIL'",
+    "raw_severity": "'HIGH'",
+    "description": "Detects identical title tags shared across multiple distinct URLs."
+  },
+  {
+    "check_code": "META_DESC_EXISTS",
+    "category": "On-Page SEO",
+    "subcategory": "Meta Description",
+    "name": "Meta Description Tag Presence",
+    "raw_status": "missingMetaDesc.length === 0 ? 'PASS' : (missingMetaDesc.length <= 2 ? 'WARNING' : 'FAIL')",
+    "raw_severity": "'HIGH'",
+    "description": "Checks that every page defines a <meta name="
+  },
+  {
+    "check_code": "META_DESC_LENGTH",
+    "category": "On-Page SEO",
+    "subcategory": "Meta Description",
+    "name": "Meta Description Character Length (70-160 characters)",
+    "raw_status": "badLengthDescs.length === 0 ? 'PASS' : (badLengthDescs.length <= 3 ? 'WARNING' : 'FAIL')",
+    "raw_severity": "'MEDIUM'",
+    "description": "Evaluates meta descriptions against optimal length (70 to 160 characters / ~960px)."
+  },
+  {
+    "check_code": "META_DESC_DUPLICATE",
+    "category": "On-Page SEO",
+    "subcategory": "Meta Description",
+    "name": "Unique Meta Descriptions",
+    "raw_status": "duplicateDescs.length === 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "'MEDIUM'",
+    "description": "Checks for duplicate meta descriptions shared across multiple pages."
+  },
+  {
+    "check_code": "H1_EXISTS",
+    "category": "On-Page SEO",
+    "subcategory": "Headings",
+    "name": "H1 Heading Presence",
+    "raw_status": "missingH1.length === 0 ? 'PASS' : 'FAIL'",
+    "raw_severity": "'HIGH'",
+    "description": "Ensures every page has an <h1> heading tag with actual text content."
+  },
+  {
+    "check_code": "H1_SINGLE",
+    "category": "On-Page SEO",
+    "subcategory": "Headings",
+    "name": "Single H1 Heading per Page",
+    "raw_status": "multipleH1.length === 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "'MEDIUM'",
+    "description": "Verifies that pages have exactly one H1 tag rather than multiple competing H1s."
+  },
+  {
+    "check_code": "HEADING_HIERARCHY",
+    "category": "On-Page SEO",
+    "subcategory": "Headings",
+    "name": "Heading Structure & Hierarchy (No Skipped Levels)",
+    "raw_status": "skippedHeadingPages.length === 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "'LOW'",
+    "description": "Checks whether heading levels proceed logically (H1 -> H2 -> H3) without skipping intermediate levels."
+  },
+  {
+    "check_code": "CONTENT_WORD_COUNT",
+    "category": "Content",
+    "subcategory": "Content Depth",
+    "name": "Content Depth & Thin Content (>250 words)",
+    "raw_status": "criticalThin.length > 0 ? 'FAIL' : (thinPages.length > 0 ? 'WARNING' : 'PASS')",
+    "raw_severity": "criticalThin.length > 0 ? 'HIGH' : 'MEDIUM'",
+    "description": "Flags thin pages with fewer than 250 words (< 100 words considered critically thin)."
+  },
+  {
+    "check_code": "CONTENT_DUPLICATE_EXACT",
+    "category": "Content",
+    "subcategory": "Duplication",
+    "name": "Exact Duplicate Content (Identical Body Hashes)",
+    "raw_status": "exactDuplicates.length === 0 ? 'PASS' : 'FAIL'",
+    "raw_severity": "'HIGH'",
+    "description": "Detects pages that share identical body content hashes."
+  },
+  {
+    "check_code": "IMAGE_ALT_PRESENT",
+    "category": "Images",
+    "subcategory": "Accessibility & SEO",
+    "name": "Image Alt Attribute Presence",
+    "raw_status": "missingAltImages.length === 0 ? 'PASS' : (missingAltImages.length <= 3 ? 'WARNING' : 'FAIL')",
+    "raw_severity": "'HIGH'",
+    "description": "Checks whether images specify descriptive alt text attributes."
+  },
+  {
+    "check_code": "IMAGE_DIMENSIONS",
+    "category": "Images",
+    "subcategory": "Performance & Layout",
+    "name": "Image Dimensions Declared (Width & Height)",
+    "raw_status": "missingDimensions.length === 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "'MEDIUM'",
+    "description": "Verifies images specify explicit width and height attributes to prevent layout shifts."
+  },
+  {
+    "check_code": "IMAGE_MODERN_FORMATS",
+    "category": "Images",
+    "subcategory": "Next-Gen Formats",
+    "name": "Next-Gen Image Formats (WebP / AVIF)",
+    "raw_status": "modernRatio >= 0.8 ? 'PASS' : (modernRatio >= 0.4 ? 'WARNING' : 'INFO')",
+    "raw_severity": "'MEDIUM'",
+    "description": "Checks whether images are served in modern, compressed formats (WebP or AVIF) rather than legacy PNG/JPG."
+  },
+  {
+    "check_code": "LINK_INTERNAL_BROKEN",
+    "category": "Links",
+    "subcategory": "Internal Links",
+    "name": "Broken Internal Links (Pointing to 404)",
+    "raw_status": "brokenInternal.length === 0 ? 'PASS' : 'FAIL'",
+    "raw_severity": "'HIGH'",
+    "description": "Finds internal anchor links pointing to pages that return a 404 status code."
+  },
+  {
+    "check_code": "LINK_ANCHOR_NOT_EMPTY",
+    "category": "Links",
+    "subcategory": "Anchor Text",
+    "name": "Descriptive Anchor Text (No Empty Anchors)",
+    "raw_status": "emptyAnchorLinks.length === 0 ? 'PASS' : (emptyAnchorLinks.length <= 5 ? 'WARNING' : 'FAIL')",
+    "raw_severity": "'MEDIUM'",
+    "description": "Checks whether internal links contain descriptive anchor text rather than being blank or icon-only."
+  },
+  {
+    "check_code": "LINK_EXTERNAL_SECURITY",
+    "category": "Links",
+    "subcategory": "Security",
+    "name": "External Link Security (rel=",
+    "raw_status": "unsafeExternal.length === 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "'LOW'",
+    "description": "Ensures external links with target="
+  },
+  {
+    "check_code": "SCHEMA_PRESENT",
+    "category": "Structured Data",
+    "subcategory": "Schema Coverage",
+    "name": "Structured Data / Schema Presence",
+    "raw_status": "schemaRatio >= 0.5 ? 'PASS' : (schemaRatio > 0 ? 'WARNING' : 'FAIL')",
+    "raw_severity": "'HIGH'",
+    "description": "Checks whether pages implement structured data (JSON-LD, Microdata, or RDFa)."
+  },
+  {
+    "check_code": "SCHEMA_SYNTAX_VALID",
+    "category": "Structured Data",
+    "subcategory": "Syntax",
+    "name": "JSON-LD Syntax & Parsing Validity",
+    "raw_status": "invalidSchema.length === 0 ? 'PASS' : 'FAIL'",
+    "raw_severity": "'HIGH'",
+    "description": "Ensures all embedded JSON-LD blocks parse as valid JSON without syntax or escape errors."
+  },
+  {
+    "check_code": "SCHEMA_TYPE_ORGANIZATION",
+    "category": "Structured Data",
+    "subcategory": "Entity Schemas",
+    "name": "Organization / LocalBusiness Schema",
+    "raw_status": "hasOrgSchema ? 'PASS' : 'WARNING'",
+    "raw_severity": "'MEDIUM'",
+    "description": "Verifies the presence of Organization or LocalBusiness schema representing the brand entity."
+  },
+  {
+    "check_code": "SOCIAL_OG_TAGS",
+    "category": "Social Metadata",
+    "subcategory": "Open Graph",
+    "name": "Open Graph Protocol Tags (og:title, og:image)",
+    "raw_status": "(missingOgTitle.length === 0 && missingOgImage.length === 0) ? 'PASS' : (missingOgTitle.length < 5 ? 'WARNING' : 'FAIL')",
+    "raw_severity": "'MEDIUM'",
+    "description": "Checks for og:title, og:description, and og:image tags required for attractive social shares on LinkedIn, Facebook, and Slack."
+  },
+  {
+    "check_code": "SOCIAL_TWITTER_CARD",
+    "category": "Social Metadata",
+    "subcategory": "Twitter Cards",
+    "name": "Twitter / X Card Tags (twitter:card, twitter:title)",
+    "raw_status": "missingTwitter.length === 0 ? 'PASS' : (missingTwitter.length <= 5 ? 'WARNING' : 'INFO')",
+    "raw_severity": "'LOW'",
+    "description": "Verifies twitter:card and twitter:title tags for rich link preview cards on X/Twitter."
+  },
+  {
+    "check_code": "PERF_RESPONSE_TIME",
+    "category": "Performance",
+    "subcategory": "Server Response",
+    "name": "Server Response Time / TTFB (<800ms)",
+    "raw_status": "avgResponseTime < 800 ? 'PASS' : (avgResponseTime < 1800 ? 'WARNING' : 'FAIL')",
+    "raw_severity": "avgResponseTime > 1800 ? 'HIGH' : 'MEDIUM'",
+    "description": "Measures server response time (time to first byte / total HTML download)."
+  },
+  {
+    "check_code": "PERF_DOCUMENT_SIZE",
+    "category": "Performance",
+    "subcategory": "Payload Size",
+    "name": "HTML Document Transfer Size (<100KB)",
+    "raw_status": "largePages.length === 0 ? 'PASS' : (largePages.length <= 3 ? 'WARNING' : 'FAIL')",
+    "raw_severity": "'MEDIUM'",
+    "description": "Evaluates uncompressed HTML document weight."
+  },
+  {
+    "check_code": "PERF_CORE_WEB_VITALS",
+    "category": "Core Web Vitals",
+    "subcategory": "Lighthouse & CWV",
+    "name": "Core Web Vitals (LCP, INP, CLS)",
+    "raw_status": "hasPerfResults ? 'PASS' : 'UNAVAILABLE'",
+    "raw_severity": "'HIGH'",
+    "description": "Official Google Core Web Vitals assessment: Largest Contentful Paint (LCP), Interaction to Next Paint (INP), and Cumulative Layout Shift (CLS)."
+  },
+  {
+    "check_code": "MOBILE_VIEWPORT",
+    "category": "Mobile SEO",
+    "subcategory": "Responsive Viewport",
+    "name": "Mobile Viewport Meta Tag",
+    "raw_status": "missingViewport.length === 0 ? 'PASS' : 'FAIL'",
+    "raw_severity": "'CRITICAL'",
+    "description": "Ensures pages include `<meta name="
+  },
+  {
+    "check_code": "A11Y_HTML_LANG",
+    "category": "Accessibility",
+    "subcategory": "Language",
+    "name": "HTML Language Attribute (lang=",
+    "raw_status": "missingLang.length === 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "'MEDIUM'",
+    "description": "Verifies that the `<html>` root element specifies a valid `lang` attribute (e.g. `<html lang="
+  },
+  {
+    "check_code": "SEC_HTTPS_ENFORCED",
+    "category": "Security",
+    "subcategory": "Protocol",
+    "name": "HTTPS Encryption Enforced",
+    "raw_status": "isHttps ? 'PASS' : 'FAIL'",
+    "raw_severity": "'CRITICAL'",
+    "description": "Verifies whether the website serves all pages over secure HTTPS encryption."
+  },
+  {
+    "check_code": "SEC_HSTS_HEADER",
+    "category": "Security",
+    "subcategory": "Security Headers",
+    "name": "HTTP Strict Transport Security (HSTS)",
+    "raw_status": "(isHttps && missingHsts.length === 0) ? 'PASS' : 'WARNING'",
+    "raw_severity": "'MEDIUM'",
+    "description": "Checks for Strict-Transport-Security response header to enforce HTTPS on all future connections."
+  },
+  {
+    "check_code": "SEC_CSP_HEADER",
+    "category": "Security",
+    "subcategory": "Security Headers",
+    "name": "Content Security Policy (CSP)",
+    "raw_status": "missingCsp.length === 0 ? 'PASS' : 'INFO'",
+    "raw_severity": "'LOW'",
+    "description": "Checks for a Content-Security-Policy header to prevent cross-site scripting (XSS)."
+  },
+  {
+    "check_code": "AI_BOT_GPTBOT",
+    "category": "AI Search & GEO",
+    "subcategory": "AI Crawlers",
+    "name": "OpenAI GPTBot Crawl Access",
+    "raw_status": "!gptbotBlocked ? 'PASS' : 'WARNING'",
+    "raw_severity": "'MEDIUM'",
+    "description": "Verifies whether robots.txt permits OpenAI\\"
+  },
+  {
+    "check_code": "AI_QUESTION_HEADINGS",
+    "category": "AI Search & GEO",
+    "subcategory": "Answer Engine Optimization",
+    "name": "Question-Based Headings (AEO / Direct Answers)",
+    "raw_status": "qHeadingPages.length > 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "'MEDIUM'",
+    "description": "Checks for question-phrased headings (What, How, Why, ?) optimized for AI answer engine extraction."
+  },
+  {
+    "check_code": "AI_ENTITY_ATTRIBUTION",
+    "category": "AI Search & GEO",
+    "subcategory": "LLM Optimization",
+    "name": "Entity Clarity & Fact Density (LLMO)",
+    "raw_status": "entityPages.length > 0 ? 'PASS' : 'WARNING'",
+    "raw_severity": "'MEDIUM'",
+    "description": "Evaluates pages combining sufficient topical depth (>300 words) with structured Schema.org entity metadata."
+  }
+]

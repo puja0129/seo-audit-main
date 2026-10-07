@@ -368,8 +368,89 @@ function getPageSpeedSummary(auditId) {
   }
 }
 
+// ─── Google Search Console URL Inspection API ────────────────────────────────
+
+const GSC_INSPECT_API = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect';
+
+function getGoogleSearchConsoleKey() {
+  const db = getDB();
+  const provider = db.prepare("SELECT api_key, is_enabled FROM api_providers WHERE name IN ('google_search_console', 'gsc')").get();
+  const envKey = process.env.GSC_API_KEY || process.env.GOOGLE_SEARCH_CONSOLE_API_KEY || '';
+  if (envKey) return envKey;
+  if (provider && provider.is_enabled && provider.api_key) return provider.api_key;
+  return null;
+}
+
+/**
+ * Inspects a URL via Google Search Console URL Inspection API.
+ * Never fabricates mock data. Returns UNAVAILABLE if credentials are unset.
+ *
+ * @param {string} inspectionUrl - Target URL to inspect
+ * @param {string} siteUrl - GSC Property URL
+ * @returns {Promise<Object>} Inspection result or structured UNAVAILABLE response
+ */
+async function inspectGoogleIndexStatus(inspectionUrl, siteUrl = null) {
+  const apiKey = getGoogleSearchConsoleKey();
+  if (!apiKey) {
+    return {
+      url: inspectionUrl,
+      status: 'UNAVAILABLE',
+      configured: false,
+      reason: 'Google Search Console URL Inspection API credentials not configured in Settings → Providers or process.env (GSC_API_KEY).',
+      dataSource: 'Google Search Console URL Inspection API',
+      dataSourceLabel: 'UNAVAILABLE - CREDENTIALS NOT CONFIGURED',
+      inspectionResult: null
+    };
+  }
+
+  const effectiveSiteUrl = siteUrl || inspectionUrl;
+  try {
+    const resp = await axios.post(
+      `${GSC_INSPECT_API}?key=${encodeURIComponent(apiKey)}`,
+      {
+        inspectionUrl,
+        siteUrl: effectiveSiteUrl
+      },
+      {
+        timeout: 15000,
+        headers: { 'Content-Type': 'application/json' }
+      }
+    );
+
+    const result = resp.data?.inspectionResult || {};
+    const indexStatusResult = result.indexStatusResult || {};
+
+    return {
+      url: inspectionUrl,
+      status: 'COMPLETED',
+      configured: true,
+      verdict: indexStatusResult.verdict || 'VERDICT_UNSPECIFIED',
+      coverageState: indexStatusResult.coverageState || null,
+      indexingState: indexStatusResult.indexingState || null,
+      lastCrawlTime: indexStatusResult.lastCrawlTime || null,
+      pageFetchState: indexStatusResult.pageFetchState || null,
+      robotsTxtState: indexStatusResult.robotsTxtState || null,
+      raw: result,
+      dataSource: 'Google Search Console URL Inspection API',
+      dataSourceLabel: 'FACT'
+    };
+  } catch (err) {
+    return {
+      url: inspectionUrl,
+      status: 'ERROR',
+      configured: true,
+      error: err.response?.data?.error?.message || err.message,
+      statusCode: err.response?.status || null,
+      dataSource: 'Google Search Console URL Inspection API',
+      dataSourceLabel: 'ERROR'
+    };
+  }
+}
+
 module.exports = {
   runPageSpeedAnalysis,
   getPageSpeedSummary,
-  getPageSpeedKey
+  getPageSpeedKey,
+  inspectGoogleIndexStatus,
+  getGoogleSearchConsoleKey
 };

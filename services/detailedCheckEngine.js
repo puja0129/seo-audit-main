@@ -158,6 +158,29 @@ async function runDetailedCheckEngine(auditId) {
     ai_recommendation: 'Run an automated search-and-replace on your database/CMS content to update chain start URLs.'
   });
 
+  // 1.4b Temporary 302 Redirects vs Permanent 301
+  const temp302Pages = pages.filter(p => p.http_status === 302);
+  addCheck({
+    check_code: 'TECH_TEMP_302_REDIRECT',
+    category: 'Technical SEO',
+    subcategory: 'Redirects',
+    name: 'Temporary 302 Redirects vs Permanent 301',
+    status: temp302Pages.length === 0 ? 'PASS' : 'WARNING',
+    severity: 'MEDIUM',
+    score: temp302Pages.length === 0 ? 100 : Math.max(50, 100 - temp302Pages.length * 15),
+    description: 'URLs returning HTTP 302 Found (Temporary Redirect) instead of permanent 301 Moved Permanently.',
+    why_it_matters: '302 temporary redirects do not reliably pass link equity (PageRank) to destination URLs in search engine ranking algorithms.',
+    actual_value: `${temp302Pages.length} temporary 302 redirects`,
+    expected_value: 'Permanent 301 Moved Permanently redirects for all permanent migrations',
+    evidence: temp302Pages.slice(0, 5).map(p => `${p.url} -> ${p.redirect_url || 'destination'}`).join('; ') || 'No 302 temporary redirects detected',
+    recommendation: temp302Pages.length === 0 ? 'Redirect types are optimal.' : 'Switch temporary 302 redirects to permanent 301 redirects if destination is permanent.',
+    how_to_fix: 'Update web server rewrite rules (.htaccess, Nginx, or edge middleware) from 302 to 301.',
+    affected_count: temp302Pages.length,
+    sample_urls: temp302Pages.slice(0, 10).map(p => p.url),
+    automatable: 1,
+    ai_recommendation: 'Audit redirect rules in server configs to confirm intentionality of temporary 302 status.'
+  });
+
   // 1.5 robots.txt File Presence
   const robotsExists = robots ? Boolean(robots.exists) : true;
   addCheck({
@@ -253,19 +276,20 @@ async function runDetailedCheckEngine(auditId) {
   // 1.9 Orphan Pages Detection
   const linkedTargets = new Set(links.map(l => l.target_url));
   const orphanPages = pages.filter(p => p.page_type !== 'homepage' && p.http_status === 200 && !linkedTargets.has(p.url));
+  const sitemapOrphans = orphanPages.filter(p => p.is_in_sitemap === 1);
   addCheck({
     check_code: 'TECH_ORPHAN_PAGES',
     category: 'Technical SEO',
     subcategory: 'Internal Links',
     name: 'Orphan Pages (0 Inbound Internal Links)',
     status: orphanPages.length === 0 ? 'PASS' : 'WARNING',
-    severity: 'MEDIUM',
+    severity: sitemapOrphans.length > 0 ? 'HIGH' : 'MEDIUM',
     score: orphanPages.length === 0 ? 100 : Math.max(30, 100 - orphanPages.length * 10),
-    description: 'Detects indexable pages that have zero internal links pointing to them from other pages.',
-    why_it_matters: 'Orphan pages receive no internal PageRank equity and are hard for users and crawlers to discover.',
-    actual_value: `${orphanPages.length} orphan pages`,
+    description: 'Detects indexable pages that have zero internal links pointing to them from other pages, distinguishing sitemap-declared URLs.',
+    why_it_matters: 'Orphan pages receive no internal PageRank equity and are hard for users and crawlers to discover. Declaring orphan URLs in XML sitemaps signals disconnected architecture.',
+    actual_value: `${orphanPages.length} orphan pages (${sitemapOrphans.length} in XML sitemap)`,
     expected_value: '0 orphan pages; every page should be reachable via internal navigation',
-    evidence: orphanPages.slice(0, 5).map(p => p.url).join(', ') || 'No orphan pages detected',
+    evidence: orphanPages.slice(0, 5).map(p => `${p.url} (in sitemap: ${p.is_in_sitemap ? 'yes' : 'no'})`).join(', ') || 'No orphan pages detected',
     recommendation: orphanPages.length === 0 ? 'Internal link connectivity is strong.' : 'Link to orphan pages from relevant category hub pages or related articles.',
     how_to_fix: 'Add contextual breadcrumbs, related post modules, or category menu links pointing to these orphan URLs.',
     affected_count: orphanPages.length,
@@ -275,7 +299,7 @@ async function runDetailedCheckEngine(auditId) {
   });
 
   // 1.10 Crawl Depth
-  const deepPages = pages.filter(p => (p.depth || 0) > 3);
+  const deepPages = pages.filter(p => ((p.crawl_depth ?? p.depth) || 0) > 3);
   addCheck({
     check_code: 'TECH_CRAWL_DEPTH',
     category: 'Technical SEO',
@@ -288,7 +312,7 @@ async function runDetailedCheckEngine(auditId) {
     why_it_matters: 'Search engines correlate crawl depth with page importance. Deep pages receive significantly less PageRank equity and are crawled less frequently.',
     actual_value: `${deepPages.length} pages at depth > 3`,
     expected_value: 'All important pages accessible within 3 clicks of homepage',
-    evidence: deepPages.slice(0, 5).map(p => `${p.url} (depth ${p.depth})`).join('; ') || 'All pages within 3 clicks of homepage',
+    evidence: deepPages.slice(0, 5).map(p => `${p.url} (depth ${(p.crawl_depth ?? p.depth) || 0})`).join('; ') || 'All pages within 3 clicks of homepage',
     recommendation: deepPages.length === 0 ? 'Flat site architecture maintained.' : 'Flatten site architecture with category landing pages, HTML sitemaps, and contextual links.',
     how_to_fix: 'Introduce secondary navigation menus, featured collections, or cross-linking widgets.',
     affected_count: deepPages.length,
@@ -752,7 +776,10 @@ async function runDetailedCheckEngine(auditId) {
 
   // 6.1 Image Alt Attribute Presence
   const totalImagesCount = images.length;
-  const missingAltImages = images.filter(i => !i.alt_text || i.alt_text.trim() === '');
+  const missingAltImages = images.filter(i => {
+    const a = i.alt !== undefined && i.alt !== null ? i.alt : i.alt_text;
+    return !a || String(a).trim() === '';
+  });
   const altRatio = totalImagesCount > 0 ? ((totalImagesCount - missingAltImages.length) / totalImagesCount) : 1;
   addCheck({
     check_code: 'IMAGE_ALT_PRESENT',

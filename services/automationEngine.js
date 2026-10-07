@@ -387,6 +387,67 @@ function getExecution(executionId) {
   }
 }
 
+// ─── Automated Event Triggering ──────────────────────────────────────────────
+
+/**
+ * Triggers all active workflows registered for an audit event lifecycle.
+ * Non-blocking, error-isolated.
+ *
+ * @param {string} auditId - Audit ID
+ * @param {string} eventType - Event type ('audit_completed', 'audit_failed')
+ * @param {Object} metadata - Additional context data
+ * @returns {Promise<Array>} Executed workflow results
+ */
+async function triggerAuditAutomations(auditId, eventType = 'audit_completed', metadata = {}) {
+  const db = getDB();
+  try {
+    const audit = db.prepare('SELECT * FROM audits WHERE id = ?').get(auditId);
+    if (!audit) return [];
+
+    const activeWfs = db.prepare("SELECT * FROM automation_workflows WHERE status = 'active'").all();
+    const triggered = [];
+
+    for (const rawWf of activeWfs) {
+      const wf = {
+        ...rawWf,
+        trigger_config: rawWf.trigger_config ? (typeof rawWf.trigger_config === 'string' ? JSON.parse(rawWf.trigger_config) : rawWf.trigger_config) : {}
+      };
+
+      let shouldTrigger = false;
+      if (eventType === 'audit_completed') {
+        if (wf.trigger_type === 'event_audit_complete' || wf.trigger_type === 'audit_completed') {
+          shouldTrigger = true;
+        } else if (wf.trigger_type === 'event_score_drop' || wf.trigger_type === 'score_drop') {
+          const threshold = wf.trigger_config.threshold != null ? wf.trigger_config.threshold : 70;
+          const minCritical = wf.trigger_config.min_critical_issues != null ? wf.trigger_config.min_critical_issues : 1;
+          const critCount = db.prepare("SELECT COUNT(*) as cnt FROM seo_issues WHERE audit_id = ? AND severity = 'critical'").get(auditId)?.cnt || 0;
+          if ((audit.overall_score != null && audit.overall_score < threshold) || critCount >= minCritical) {
+            shouldTrigger = true;
+          }
+        }
+      } else if (eventType === 'audit_failed' && (wf.trigger_type === 'event_audit_failed' || wf.trigger_type === 'audit_failed')) {
+        shouldTrigger = true;
+      } else if ((eventType === 'traffic_anomaly' || eventType === 'traffic_drop') &&
+                 (wf.trigger_type === 'traffic_anomaly' || wf.trigger_type === 'traffic_drop' || wf.trigger_type === 'event_traffic_drop')) {
+        shouldTrigger = true;
+      }
+
+      if (shouldTrigger) {
+        try {
+          const res = await executeWorkflow(wf.id, { auditId, eventType, ...metadata });
+          triggered.push(res);
+        } catch (e) {
+          console.warn(`[AutomationEngine] Execution error for workflow ${wf.id}:`, e.message);
+        }
+      }
+    }
+    return triggered;
+  } catch (err) {
+    console.warn('[AutomationEngine] triggerAuditAutomations error:', err.message);
+    return [];
+  }
+}
+
 module.exports = {
   listWorkflows,
   getWorkflow,
@@ -395,5 +456,6 @@ module.exports = {
   deleteWorkflow,
   executeWorkflow,
   listExecutions,
-  getExecution
+  getExecution,
+  triggerAuditAutomations
 };

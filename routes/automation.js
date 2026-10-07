@@ -39,6 +39,9 @@ router.get('/workflows/:id', (req, res) => {
     if (!workflow) {
       return res.status(404).json({ error: 'Workflow not found' });
     }
+    if (workflow.user_id && req.user.role !== 'admin' && workflow.user_id !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied: You do not have permission to access this workflow.' });
+    }
     res.json({ success: true, workflow });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -69,10 +72,14 @@ router.post('/workflows', (req, res) => {
 // PUT /api/automation/workflows/:id - Update workflow
 router.put('/workflows/:id', (req, res) => {
   try {
-    const updated = automationEngine.updateWorkflow(req.params.id, req.body);
-    if (!updated) {
+    const workflow = automationEngine.getWorkflow(req.params.id);
+    if (!workflow) {
       return res.status(404).json({ error: 'Workflow not found' });
     }
+    if (workflow.user_id && req.user.role !== 'admin' && workflow.user_id !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied: You do not have permission to modify this workflow.' });
+    }
+    const updated = automationEngine.updateWorkflow(req.params.id, req.body);
     res.json({ success: true, workflow: updated });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -82,10 +89,14 @@ router.put('/workflows/:id', (req, res) => {
 // DELETE /api/automation/workflows/:id - Delete workflow
 router.delete('/workflows/:id', (req, res) => {
   try {
-    const deleted = automationEngine.deleteWorkflow(req.params.id);
-    if (!deleted) {
+    const workflow = automationEngine.getWorkflow(req.params.id);
+    if (!workflow) {
       return res.status(404).json({ error: 'Workflow not found or could not be deleted' });
     }
+    if (workflow.user_id && req.user.role !== 'admin' && workflow.user_id !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied: You do not have permission to delete this workflow.' });
+    }
+    const deleted = automationEngine.deleteWorkflow(req.params.id);
     res.json({ success: true, message: 'Workflow deleted' });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -95,6 +106,13 @@ router.delete('/workflows/:id', (req, res) => {
 // POST /api/automation/workflows/:id/run - Trigger workflow execution
 router.post('/workflows/:id/run', async (req, res) => {
   try {
+    const workflow = automationEngine.getWorkflow(req.params.id);
+    if (!workflow) {
+      return res.status(404).json({ error: 'Workflow not found' });
+    }
+    if (workflow.user_id && req.user.role !== 'admin' && workflow.user_id !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied: You do not have permission to execute this workflow.' });
+    }
     const triggerPayload = req.body || {};
     const execution = await automationEngine.executeWorkflow(req.params.id, triggerPayload, req.user);
     res.json({ success: true, execution });

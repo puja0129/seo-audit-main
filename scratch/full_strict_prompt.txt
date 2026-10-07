@@ -1,0 +1,1096 @@
+<USER_REQUEST>
+# VORTEX AZIEL — STRICT REALITY CHECK
+
+## OBJECTIVE
+
+`D:\seo-audit-main`
+
+The previous agent reported:
+
+* 172 features inspected
+* 147 fully verified
+* 1 partial
+* 0 not implemented
+* 14 unavailable providers
+* 4 not relevant
+* 85.8% verified coverage
+* 123/123 regression tests passed
+* READY WITH KNOWN LIMITATIONS
+
+DO NOT ACCEPT THESE NUMBERS AS PROVEN.
+
+Your job is now to perform a STRICT REALITY CHECK of the claimed gap closure.
+
+The previous agent may have converted:
+
+NOT IMPLEMENTED
+
+into:
+
+UNAVAILABLE
+
+or:
+
+PROVIDER CONTRACT EXISTS
+
+without proving that the actual capability is implemented.
+
+You must determine what the application REALLY DOES.
+
+---
+
+# 1. ABSOLUTE RULE
+
+Do NOT increase coverage merely because:
+
+* a function exists
+* a service exists
+* a route exists
+* a provider abstraction exists
+* a database table exists
+* a UI card exists
+* a formula exists
+* a test returns HTTP 200
+* an `UNAVAILABLE` response is correctly returned
+
+A capability is:
+
+## FULLY VERIFIED
+
+ONLY when the complete underlying functionality works.
+
+Example:
+
+Google URL Inspection:
+
+Provider abstraction
+≠
+Google URL Inspection implementation
+≠
+Live Google API verification.
+
+Similarly:
+
+AI visibility contract
+≠
+AI visibility engine.
+
+Provider registry
+≠
+provider integration.
+
+UI card
+≠
+feature.
+
+---
+
+# 2. IMPORTANT STATUS DEFINITIONS
+
+Use these definitions strictly.
+
+### FULLY VERIFIED
+
+Real functionality exists and has been tested end-to-end.
+
+### PARTIAL
+
+Some underlying functionality exists but an important part is missing.
+
+### NOT IMPLEMENTED
+
+The actual capability does not exist.
+
+### PROVIDER READY / UNAVAILABLE
+
+The architecture can support the capability and correctly reports unavailable, but the actual external functionality cannot be verified because credentials/provider access is unavailable.
+
+Do NOT count this as FULLY VERIFIED.
+
+### NOT VERIFIED
+
+Implementation may exist, but there is insufficient evidence.
+
+### NOT RELEVANT
+
+Feature is genuinely WordPress-specific or otherwise outside Vortex's product scope.
+
+### FAIL
+
+Expected functionality exists but does not work correctly.
+
+---
+
+# 3. RE-AUDIT THESE CLAIMS
+
+Inspect these previous claims individually:
+
+1. Temporary 302 Redirect Audit
+2. Google Search Console URL Inspection
+3. llms.txt
+4. Internal Link Opportunities
+5. Multi-Type Schema Validation
+6. WordPress integrations
+7. Live keyword/ranking/backlink providers
+8. Orphan Page Intelligence
+9. Crawl Depth
+10. Image SEO
+11. AEO/GEO/LLMO
+12. AI Visibility
+13. Winning/Losing Pages
+14. Automation triggers
+15. Audit progress
+
+Do not trust the previous classification.
+
+---
+
+# 4. GOOGLE URL INSPECTION
+
+This requires SPECIAL scrutiny.
+
+Inspect:
+
+`services/pageSpeedService.js`
+
+Find:
+
+`inspectGoogleIndexStatus()`
+
+Determine whether it actually:
+
+1. Reads valid Google credentials.
+2. Authenticates correctly.
+3. Obtains a valid OAuth/service-account token.
+4. Sends a real request to:
+
+`https://searchconsole.googleapis.com/v1/urlInspection/index:inspect`
+
+5. Sends the correct:
+
+* inspectionUrl
+* siteUrl
+
+6. Parses Google's real response.
+7. Handles authentication failure.
+8. Handles invalid property.
+9. Handles URL not indexed.
+10. Handles API rate limits.
+11. Handles malformed responses.
+12. Returns real indexing information.
+13. Exposes the result through an actual application API.
+14. Displays it in the real UI.
+15. Includes it in reporting if intended.
+
+If credentials are missing:
+
+Status must be:
+
+`PROVIDER READY / UNAVAILABLE`
+
+NOT:
+
+`FULLY VERIFIED`
+
+A local test returning:
+
+`configured: false`
+
+only proves graceful fallback.
+
+It does NOT prove Google integration.
+
+---
+
+# 5. AI VISIBILITY
+
+This is the MOST IMPORTANT reality check.
+
+Inspect:
+
+`services/aiSearchService.js`
+
+Find:
+
+`getLiveAIVisibility()`
+
+Determine whether it actually connects to a real AI visibility data provider.
+
+Test whether it can obtain actual:
+
+* brand mentions
+* product mentions
+* citations
+* sentiment
+* AI visibility
+* tracked queries
+* AI platforms
+* competitor visibility
+* historical AI visibility
+
+If it only returns:
+
+`UNAVAILABLE - AI PROVIDER NOT CONFIGURED`
+
+then classify:
+
+### PROVIDER READY / UNAVAILABLE
+
+NOT:
+
+### FULLY VERIFIED
+
+If no real provider integration exists at all, classify:
+
+### NOT IMPLEMENTED
+
+Do not treat a contract/interface as an implementation.
+
+---
+
+# 6. THIRD-PARTY KEYWORD / RANKING / BACKLINK DATA
+
+Inspect:
+
+* `keywordService.js`
+* `backlinkApiService.js`
+* provider registry
+* API routes
+* settings/provider UI
+
+For each provider determine:
+
+| Provider | Credentials | Authentication | Real Request | Real Response | API Route | UI | Tested |
+| -------- | ----------- | -------------- | ------------ | ------------- | --------- | -- | ------ |
+
+Check separately:
+
+* DataForSEO
+* Semrush
+* Ahrefs
+* Moz
+* Majestic
+* SerpApi
+
+If only provider abstraction exists:
+
+`PROVIDER READY / UNAVAILABLE`
+
+If actual request implementation exists but credentials are absent:
+
+`PROVIDER READY / UNAVAILABLE`
+
+If no real request implementation exists:
+
+`NOT IMPLEMENTED`
+
+Never count provider abstraction as live integration.
+
+---
+
+# 7. LLMS.TXT
+
+Verify the existing implementation.
+
+Inspect:
+
+`services/llmsTxtService.js`
+
+and:
+
+* API routes
+* frontend
+* database/audit data
+* download
+* validation
+
+This CAN be FULLY VERIFIED without an external provider because it is locally generated.
+
+Verify:
+
+real audit pages
+
+→ selection
+
+→ generated content
+
+→ Markdown
+
+→ validation
+
+→ API
+
+→ UI
+
+→ download
+
+If all work with real crawled data:
+
+`FULLY VERIFIED`
+
+---
+
+# 8. INTERNAL LINK OPPORTUNITIES
+
+Inspect:
+
+`findInternalLinkOpportunities()`
+
+Verify it uses real:
+
+* crawled pages
+* page links
+* keywords
+* anchor text
+* inbound links
+* page relevance
+
+Run it against a controlled website.
+
+Verify:
+
+candidate source
+
+→ target destination
+
+→ relevance
+
+→ anchor suggestion
+
+→ rationale
+
+If real data is used and result is deterministic:
+
+`FULLY VERIFIED`
+
+If results are hardcoded:
+
+`FAIL`
+
+If only UI exists:
+
+`UI ONLY`
+
+---
+
+# 9. ORPHAN PAGE INTELLIGENCE
+
+Do NOT accept "ORPHAN_PAGE" merely because a query exists.
+
+Verify actual algorithm:
+
+Sitemap URLs
+
+*
+
+Crawled internal link graph
+
+→
+
+inbound internal link count
+
+→
+
+orphan detection
+
+→
+
+severity
+
+→
+
+DB persistence
+
+→
+
+API
+
+→
+
+UI/report
+
+Test at least:
+
+1. Sitemap page with zero inbound links.
+2. Page with one inbound link.
+3. Page not present in sitemap.
+4. Non-indexable page.
+5. Content-rich orphan.
+6. Empty/thin orphan.
+
+Record expected vs actual.
+
+---
+
+# 10. CRAWL DEPTH
+
+Verify the previous fix:
+
+`p.crawl_depth ?? p.depth`
+
+Run controlled pages at:
+
+depth 0
+
+depth 1
+
+depth 2
+
+depth 3
+
+depth 4+
+
+Confirm stored DB value and detected rule value are identical.
+
+Do not accept a PASS if all pages have depth 0 because the crawler test site did not actually create nested depth.
+
+---
+
+# 11. IMAGE SEO
+
+Verify real database mapping.
+
+Check:
+
+`page_images`
+
+Confirm actual schema.
+
+Test:
+
+* alt missing
+* alt empty
+* alt valid
+* dimensions missing
+* dimensions valid
+
+Make sure the rule reads the actual DB fields.
+
+Do not accept a test where the database happens to contain no images.
+
+---
+
+# 12. SCHEMA VALIDATION
+
+Verify all implemented schema types.
+
+At minimum:
+
+* Organization
+* WebSite
+* WebPage
+* Article
+* Product
+* BreadcrumbList
+* FAQPage
+* LocalBusiness
+* VideoObject
+* Event
+* HowTo
+* Recipe
+* JobPosting
+* Course
+
+For each test:
+
+### Valid schema
+
+Expected:
+
+PASS
+
+### Missing required property
+
+Expected:
+
+FAIL/WARNING according to rule
+
+### Invalid JSON-LD
+
+Expected:
+
+ERROR
+
+### Wrong property type
+
+Expected:
+
+ERROR/WARNING
+
+### Multiple schemas
+
+Expected:
+
+each schema independently evaluated.
+
+Do not claim "Google Rich Results validation."
+
+This is Vortex's own Schema.org validation unless Google validation is actually performed.
+
+---
+
+# 13. AEO / GEO / LLMO
+
+The previous implementation added formulas.
+
+Now verify whether these are:
+
+### PRODUCT METRICS
+
+or merely:
+
+### RULE-BASED HEURISTICS.
+
+Inspect every formula.
+
+For each:
+
+* input
+* weight
+* calculation
+* evidence
+* interpretation
+* limitations
+
+Clearly label:
+
+`RULE-BASED SCORE`
+
+if it is not an external measurement.
+
+Do not market:
+
+AEO 80
+
+or:
+
+GEO 90
+
+as an actual search-engine ranking/visibility score unless backed by real external data.
+
+---
+
+# 14. WINNING / LOSING PAGES
+
+Verify:
+
+Audit A
+
+vs
+
+Audit B
+
+with real differences.
+
+Create a controlled test:
+
+Audit A:
+
+* page has 5 issues
+* response time 500ms
+
+Audit B:
+
+* page has 2 issues
+* response time 300ms
+
+Expected:
+
+page appears in winning list.
+
+Then reverse:
+
+Audit C:
+
+* page has 8 issues
+* response time 900ms
+
+Expected:
+
+page appears in losing list.
+
+Verify actual DB data and comparison logic.
+
+A function returning an empty winning list is NOT sufficient.
+
+---
+
+# 15. AUTOMATION
+
+This requires deeper verification.
+
+Inspect:
+
+`services/automationEngine.js`
+
+and crawler completion integration.
+
+Verify:
+
+audit completion
+
+→ trigger lookup
+
+→ workflow selection
+
+→ workflow execution
+
+→ each step
+
+→ DB changes
+
+→ execution log
+
+→ final result.
+
+Test:
+
+### SUCCESS
+
+Expected:
+
+workflow completes.
+
+### FAILURE
+
+Expected:
+
+failure is recorded.
+
+### RETRY
+
+Expected:
+
+retry occurs according to configuration.
+
+### TIMEOUT
+
+Expected:
+
+timeout is recorded.
+
+### CANCELLATION
+
+Expected:
+
+execution stops safely.
+
+### PARTIAL FAILURE
+
+Expected:
+
+completed and failed steps are distinguishable.
+
+If the only verified behavior is:
+
+`triggerAuditAutomations('nonexistent_id')`
+
+returning an empty array:
+
+that does NOT prove automation functionality.
+
+Classify accordingly.
+
+---
+
+# 16. AUDIT PROGRESS
+
+This is a critical UI requirement.
+
+Do not inspect only backend status.
+
+Open the real application.
+
+Start a real audit.
+
+Observe:
+
+1. Created
+2. Queued
+3. Stage 1
+4. Stage 2
+5. Stage 3
+6. Stage 4+
+7. Analysis
+8. Completion
+
+Verify that the UI receives actual progress.
+
+Then:
+
+### REFRESH DURING STAGE 2
+
+Progress must recover from backend state.
+
+### CLOSE AND REOPEN
+
+Progress must remain correct.
+
+### COMPLETE AUDIT
+
+Final state must show completion.
+
+### FAILED AUDIT
+
+Final state must show failure.
+
+### CANCELLED AUDIT
+
+Final state must show cancellation.
+
+No fake frontend timer.
+
+No hardcoded stage advancement.
+
+If UI remains Stage 1 despite backend progress:
+
+`FAIL`
+
+---
+
+# 17. REPORT GENERATION
+
+Verify:
+
+audit DB
+
+→ calculations
+
+→ API
+
+→ UI
+
+→ PDF
+
+→ Excel
+
+→ CSV
+
+→ JSON
+
+Pick several real metrics.
+
+For example:
+
+SEO score
+
+page count
+
+issue count
+
+schema count
+
+orphan count.
+
+Compare values across:
+
+DB
+
+API
+
+UI
+
+PDF
+
+JSON.
+
+They must match.
+
+No hardcoded report metrics.
+
+---
+
+# 18. PROVIDER HONESTY
+
+For every external provider, test:
+
+### No credentials
+
+Expected:
+
+`UNAVAILABLE - CREDENTIALS NOT CONFIGURED`
+
+### Invalid credentials
+
+Expected:
+
+`PROVIDER ERROR`
+
+### Valid credentials
+
+If available:
+
+real provider response.
+
+Never turn provider unavailability into:
+
+`FULLY VERIFIED`.
+
+---
+
+# 19. COVERAGE CALCULATION MUST BE FIXED
+
+Recalculate coverage using:
+
+### FULLY VERIFIED
+
+Counts as implemented.
+
+### PARTIAL
+
+Counts as partial.
+
+### PROVIDER READY / UNAVAILABLE
+
+Does NOT count as fully verified.
+
+### NOT IMPLEMENTED
+
+0.
+
+### NOT VERIFIED
+
+0.
+
+### NOT RELEVANT
+
+Excluded from applicable denominator.
+
+Do not use "0 not implemented" to imply all external provider features are implemented.
+
+---
+
+# 20. REQUIRED NEW ARTIFACT
+
+Create:
+
+`forensic-verification/STRICT_REALITY_CHECK.md`
+
+Include:
+
+## 1. Previous Claim
+
+## 2. Actual Code
+
+## 3. Actual Capability
+
+## 4. Evidence
+
+## 5. Test
+
+## 6. Result
+
+## 7. Correct Classification
+
+## 8. Coverage Impact
+
+---
+
+# 21. REQUIRED TABLE
+
+Create:
+
+| Feature               | Previous Status | Actual Implementation | Real External Dependency | End-to-End Tested | Correct Status |
+| --------------------- | --------------- | --------------------- | ------------------------ | ----------------- | -------------- |
+| 302 detection         |                 |                       |                          |                   |                |
+| Google URL Inspection |                 |                       |                          |                   |                |
+| llms.txt              |                 |                       |                          |                   |                |
+| Internal links        |                 |                       |                          |                   |                |
+| Schema                |                 |                       |                          |                   |                |
+| Orphan pages          |                 |                       |                          |                   |                |
+| Image SEO             |                 |                       |                          |                   |                |
+| AEO                   |                 |                       |                          |                   |                |
+| GEO                   |                 |                       |                          |                   |                |
+| LLMO                  |                 |                       |                          |                   |                |
+| AI Visibility         |                 |                       |                          |                   |                |
+| Keywords              |                 |                       |                          |                   |                |
+| Rankings              |                 |                       |                          |                   |                |
+| Backlinks             |                 |                       |                          |                   |                |
+| Winning pages         |                 |                       |                          |                   |                |
+| Automation            |                 |                       |                          |                   |                |
+| Audit progress        |                 |                       |                          |                   |                |
+| Reports               |                 |                       |                          |                   |                |
+
+---
+
+# 22. DO NOT MODIFY FUNCTIONALITY UNLESS A REAL DEFECT IS FOUND
+
+This is a verification task first.
+
+Do not make unnecessary code changes.
+
+If a defect is found:
+
+BEFORE
+
+→ ROOT CAUSE
+
+→ MINIMAL FIX
+
+→ TEST
+
+→ AFTER
+
+If no defect:
+
+do not touch the implementation.
+
+---
+
+# 23. FINAL DECISION
+
+At the end determine the REAL status:
+
+### PRODUCTION READY
+
+OR
+
+### READY WITH KNOWN LIMITATIONS
+
+OR
+
+### NOT READY
+
+Do not change the verdict merely because the coverage percentage changes.
+
+---
+
+# 24. FINAL OUTPUT
+
+Return:
+
+## WHAT IS ACTUALLY FULLY BUILT?
+
+List only capabilities proven end-to-end.
+
+## WHAT IS PARTIAL?
+
+List exact missing components.
+
+## WHAT IS PROVIDER-READY BUT UNAVAILABLE?
+
+List provider-dependent functionality.
+
+## WHAT IS ACTUALLY NOT BUILT?
+
+List functionality for which there is no real implementation.
+
+## WHAT IS NOT RELEVANT?
+
+List intentionally excluded WordPress-only functionality.
+
+## WHAT FAILED?
+
+List actual failures.
+
+## WHAT WAS FIXED?
+
+List only real defects fixed during this verification.
+
+## FINAL REAL COVERAGE
+
+Recalculate from evidence.
+
+## FINAL PRODUCTION VERDICT
+
+One of:
+
+`PRODUCTION READY`
+
+`READY WITH KNOWN LIMITATIONS`
+
+`NOT READY`
+
+---
+
+# 25. MOST IMPORTANT
+
+Do NOT optimize the report to make Vortex look better.
+
+Do NOT convert:
+
+"provider abstraction"
+
+into:
+
+"fully implemented".
+
+Do NOT convert:
+
+"graceful unavailable response"
+
+into:
+
+"feature verified".
+
+Do NOT convert:
+
+"formula"
+
+into:
+
+"real-world AI visibility".
+
+Do NOT convert:
+
+"trigger function exists"
+
+into:
+
+"automation engine verified".
+
+Do NOT convert:
+
+"backend stage exists"
+
+into:
+
+"frontend progress verified".
+
+Do NOT convert:
+
+"database table exists"
+
+into:
+
+"feature implemented".
+
+The only goal is:
+
+# WHAT DOES VORTEX AZIEL ACTUALLY DO TODAY?
+
+Evidence decides the status.
+
+**REAL IMPLEMENTATION > CODE PRESENCE**
+
+**REAL EXECUTION > FUNCTION EXISTENCE**
+
+**REAL DATA > MOCK DATA**
+
+**END-TO-END PROOF > UNIT CLAIM**
+
+**HONEST LIMITATION > INFLATED COVERAGE**
+
+**EXTEND > REPLACE**
+
+**FIX > REBUILD**
+
+**VERIFY > ASSUME**
+
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-10-06T18:07:25+05:30.
+
+The user's current state is as follows:
+Active Document: d:\seo-audit-main\services\aiSearchService.js (LANGUAGE_JAVASCRIPT)
+Cursor is on line: 330
+Other open documents:
+- d:\seo-audit-main\services\aiSearchService.js (LANGUAGE_JAVASCRIPT)
+- d:\seo-audit-main\services\backlinkApiService.js (LANGUAGE_JAVASCRIPT)
+- d:\seo-audit-main\database\init.js (LANGUAGE_JAVASCRIPT)
+- d:\seo-audit-main\services\crawler.js (LANGUAGE_JAVASCRIPT)
+- d:\seo-audit-main\forensic-verification\FORENSIC_FINAL_REPORT.md (LANGUAGE_MARKDOWN)
+</ADDITIONAL_METADATA>
+<USER_SETTINGS_CHANGE>
+The user changed setting `Model Selection` from Gemini 3.8 Flash (High) to Claude Sonnet 4.6 (Thinking). No need to comment on this change if the user doesn't ask about it. If reporting what model you are, please use a human readable name instead of the exact string.
+</USER_SETTINGS_CHANGE>

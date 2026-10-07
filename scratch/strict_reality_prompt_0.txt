@@ -1,0 +1,220 @@
+<USER_REQUEST>
+# VORTEX AZIEL — STRICT REALITY CHECK
+
+## OBJECTIVE
+
+`D:\seo-audit-main`
+
+The previous agent reported:
+
+* 172 features inspected
+* 147 fully verified
+* 1 partial
+* 0 not implemented
+* 14 unavailable providers
+* 4 not relevant
+* 85.8% verified coverage
+* 123/123 regression tests passed
+* READY WITH KNOWN LIMITATIONS
+
+DO NOT ACCEPT THESE NUMBERS AS PROVEN.
+
+Your job is now to perform a STRICT REALITY CHECK of the claimed gap closure.
+
+The previous agent may have converted:
+
+NOT IMPLEMENTED
+
+into:
+
+UNAVAILABLE
+
+or:
+
+PROVIDER CONTRACT EXISTS
+
+without proving that the actual capability is implemented.
+
+You must determine what the application REALLY DOES.
+
+---
+
+# 1. ABSOLUTE RULE
+
+Do NOT increase coverage merely because:
+
+* a function exists
+* a service exists
+* a route exists
+* a provider abstraction exists
+* a database table exists
+* a UI card exists
+* a formula exists
+* a test returns HTTP 200
+* an `UNAVAILABLE` response is correctly returned
+
+A capability is:
+
+## FULLY VERIFIED
+
+ONLY when the complete underlying functionality works.
+
+Example:
+
+Google URL Inspection:
+
+Provider abstraction
+≠
+Google URL Inspection implementation
+≠
+Live Google API verification.
+
+Similarly:
+
+AI visibility contract
+≠
+AI visibility engine.
+
+Provider registry
+≠
+provider integration.
+
+UI card
+≠
+feature.
+
+---
+
+# 2. IMPORTANT STATUS DEFINITIONS
+
+Use these definitions strictly.
+
+### FULLY VERIFIED
+
+Real functionality exists and has been tested end-to-end.
+
+### PARTIAL
+
+Some underlying functionality exists but an important part is missing.
+
+### NOT IMPLEMENTED
+
+The actual capability does not exist.
+
+### PROVIDER READY / UNAVAILABLE
+
+The architecture can support the capability and correctly reports unavailable, but the actual external functionality cannot be verified because credentials/provider access is unavailable.
+
+Do NOT count this as FULLY VERIFIED.
+
+### NOT VERIFIED
+
+Implementation may exist, but there i
+<truncated 14332 bytes>
+AGE
+
+Recalculate from evidence.
+
+## FINAL PRODUCTION VERDICT
+
+One of:
+
+`PRODUCTION READY`
+
+`READY WITH KNOWN LIMITATIONS`
+
+`NOT READY`
+
+---
+
+# 25. MOST IMPORTANT
+
+Do NOT optimize the report to make Vortex look better.
+
+Do NOT convert:
+
+"provider abstraction"
+
+into:
+
+"fully implemented".
+
+Do NOT convert:
+
+"graceful unavailable response"
+
+into:
+
+"feature verified".
+
+Do NOT convert:
+
+"formula"
+
+into:
+
+"real-world AI visibility".
+
+Do NOT convert:
+
+"trigger function exists"
+
+into:
+
+"automation engine verified".
+
+Do NOT convert:
+
+"backend stage exists"
+
+into:
+
+"frontend progress verified".
+
+Do NOT convert:
+
+"database table exists"
+
+into:
+
+"feature implemented".
+
+The only goal is:
+
+# WHAT DOES VORTEX AZIEL ACTUALLY DO TODAY?
+
+Evidence decides the status.
+
+**REAL IMPLEMENTATION > CODE PRESENCE**
+
+**REAL EXECUTION > FUNCTION EXISTENCE**
+
+**REAL DATA > MOCK DATA**
+
+**END-TO-END PROOF > UNIT CLAIM**
+
+**HONEST LIMITATION > INFLATED COVERAGE**
+
+**EXTEND > REPLACE**
+
+**FIX > REBUILD**
+
+**VERIFY > ASSUME**
+
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-10-06T18:07:25+05:30.
+
+The user's current state is as follows:
+Active Document: d:\seo-audit-main\services\aiSearchService.js (LANGUAGE_JAVASCRIPT)
+Cursor is on line: 330
+Other open documents:
+- d:\seo-audit-main\services\aiSearchService.js (LANGUAGE_JAVASCRIPT)
+- d:\seo-audit-main\services\backlinkApiService.js (LANGUAGE_JAVASCRIPT)
+- d:\seo-audit-main\database\init.js (LANGUAGE_JAVASCRIPT)
+- d:\seo-audit-main\services\crawler.js (LANGUAGE_JAVASCRIPT)
+- d:\seo-audit-main\forensic-verification\FORENSIC_FINAL_REPORT.md (LANGUAGE_MARKDOWN)
+</ADDITIONAL_METADATA>
+<USER_SETTINGS_CHANGE>
+The user changed setting `Model Selection` from Gemini 3.8 Flash (High) to Claude Sonnet 4.6 (Thinking). No need to comment on this change if the user doesn't ask about it. If reporting what model you are, please use a human readable name instead of the exact string.
+</USER_SETTINGS_CHANGE>

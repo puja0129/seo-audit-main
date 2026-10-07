@@ -2,17 +2,15 @@ const express = require('express');
 const router = express.Router();
 const { getDB } = require('../database/init');
 
-// Dummy auth middleware for integration
-const requireAuth = (req, res, next) => {
-  if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
-  next();
-};
+const { requireAuth } = require('../services/authService');
 
 // ─── LEADS ────────────────────────────────────────────────────────
 router.get('/leads', requireAuth, (req, res) => {
   try {
     const db = getDB();
-    const leads = db.prepare('SELECT * FROM leads ORDER BY created_at DESC').all();
+    const leads = req.user.role === 'admin'
+      ? db.prepare('SELECT * FROM leads ORDER BY created_at DESC').all()
+      : db.prepare('SELECT * FROM leads WHERE user_id = ? OR user_id IS NULL ORDER BY created_at DESC').all(req.user.id);
     res.json({ success: true, leads });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -26,9 +24,9 @@ router.post('/leads', requireAuth, (req, res) => {
     const leadId = 'ld_' + Date.now() + Math.random().toString(36).substr(2, 5);
     
     db.prepare(`
-      INSERT INTO leads (lead_id, name, company, website, source, lead_score, opportunity_value, status, notes, next_action)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(leadId, name, company, website, source, lead_score || 0, opportunity_value || 0.0, status || 'New', notes || '', next_action || '');
+      INSERT INTO leads (lead_id, user_id, name, company, website, source, lead_score, opportunity_value, status, notes, next_action)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(leadId, req.user.id, name, company, website, source, lead_score || 0, opportunity_value || 0.0, status || 'New', notes || '', next_action || '');
     
     res.json({ success: true, lead_id: leadId });
   } catch (err) {
@@ -40,7 +38,9 @@ router.post('/leads', requireAuth, (req, res) => {
 router.get('/linkedin', requireAuth, (req, res) => {
   try {
     const db = getDB();
-    const campaigns = db.prepare('SELECT * FROM linkedin_campaigns ORDER BY created_at DESC').all();
+    const campaigns = req.user.role === 'admin'
+      ? db.prepare('SELECT * FROM linkedin_campaigns ORDER BY created_at DESC').all()
+      : db.prepare('SELECT * FROM linkedin_campaigns WHERE user_id = ? OR user_id IS NULL ORDER BY created_at DESC').all(req.user.id);
     res.json({ success: true, campaigns });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -54,9 +54,9 @@ router.post('/linkedin', requireAuth, (req, res) => {
     const campaignId = 'li_' + Date.now() + Math.random().toString(36).substr(2, 5);
     
     db.prepare(`
-      INSERT INTO linkedin_campaigns (campaign_id, name, status, impressions, engagement_rate, leads_generated)
-      VALUES (?, ?, ?, 0, 0.0, 0)
-    `).run(campaignId, name, status || 'Active');
+      INSERT INTO linkedin_campaigns (campaign_id, user_id, name, status, impressions, engagement_rate, leads_generated)
+      VALUES (?, ?, ?, ?, 0, 0.0, 0)
+    `).run(campaignId, req.user.id, name, status || 'Active');
     
     res.json({ success: true, campaign_id: campaignId });
   } catch (err) {
@@ -68,7 +68,9 @@ router.post('/linkedin', requireAuth, (req, res) => {
 router.get('/marketing', requireAuth, (req, res) => {
   try {
     const db = getDB();
-    const campaigns = db.prepare('SELECT * FROM marketing_campaigns ORDER BY created_at DESC').all();
+    const campaigns = req.user.role === 'admin'
+      ? db.prepare('SELECT * FROM marketing_campaigns ORDER BY created_at DESC').all()
+      : db.prepare('SELECT * FROM marketing_campaigns WHERE user_id = ? OR user_id IS NULL ORDER BY created_at DESC').all(req.user.id);
     res.json({ success: true, campaigns });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -82,9 +84,9 @@ router.post('/marketing', requireAuth, (req, res) => {
     const campaignId = 'mk_' + Date.now() + Math.random().toString(36).substr(2, 5);
     
     db.prepare(`
-      INSERT INTO marketing_campaigns (campaign_id, name, type, roi, connected_leads)
-      VALUES (?, ?, ?, 0.0, 0)
-    `).run(campaignId, name, type || 'Email');
+      INSERT INTO marketing_campaigns (campaign_id, user_id, name, type, roi, connected_leads)
+      VALUES (?, ?, ?, ?, 0.0, 0)
+    `).run(campaignId, req.user.id, name, type || 'Email');
     
     res.json({ success: true, campaign_id: campaignId });
   } catch (err) {

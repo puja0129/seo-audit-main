@@ -72,19 +72,31 @@ class PureJsDatabase {
     }
     if (fs.existsSync(this.filePath)) {
       try {
+        if (this._dirty) {
+          this._writeFile();
+          return;
+        }
         const stat = fs.statSync(this.filePath);
         if (this.lastLoadedMtime && stat.mtimeMs <= this.lastLoadedMtime) {
           return;
         }
-        // If we have unflushed in-memory changes, persist them before reading
-        if (this._dirty) {
-          this._writeFile();
+        let data = null;
+        for (let retry = 0; retry < 5; retry++) {
+          try {
+            const raw = fs.readFileSync(this.filePath, 'utf8');
+            data = JSON.parse(raw);
+            break;
+          } catch (readErr) {
+            try {
+              Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+            } catch {}
+          }
         }
-        const raw = fs.readFileSync(this.filePath, 'utf8');
-        const data = JSON.parse(raw);
-        this.tables = data.tables || {};
-        this.autoIncrement = data.autoIncrement || {};
-        this.lastLoadedMtime = stat.mtimeMs;
+        if (data && data.tables) {
+          this.tables = data.tables || {};
+          this.autoIncrement = data.autoIncrement || {};
+          this.lastLoadedMtime = stat.mtimeMs;
+        }
       } catch (e) {
         if (!this.tables) {
           this.tables = {};
@@ -94,14 +106,32 @@ class PureJsDatabase {
     }
   }
 
+  reload() {
+    if (this._flushTimer) {
+      clearTimeout(this._flushTimer);
+      this._flushTimer = null;
+    }
+    this._dirty = false;
+    this.lastLoadedMtime = 0;
+    this.load();
+  }
+
   // Internal: write the JSON file to disk immediately.
   _writeFile() {
     ensureDirs();
     try {
-      fs.writeFileSync(this.filePath, JSON.stringify({
+      const payload = JSON.stringify({
         tables: this.tables,
         autoIncrement: this.autoIncrement
-      }), 'utf8');
+      });
+      const tmpPath = `${this.filePath}.tmp.${process.pid}`;
+      fs.writeFileSync(tmpPath, payload, 'utf8');
+      try {
+        fs.renameSync(tmpPath, this.filePath);
+      } catch {
+        fs.writeFileSync(this.filePath, payload, 'utf8');
+        try { fs.unlinkSync(tmpPath); } catch {}
+      }
       if (fs.existsSync(this.filePath)) {
         this.lastLoadedMtime = fs.statSync(this.filePath).mtimeMs;
       }
@@ -203,7 +233,7 @@ class PureJsDatabase {
 
   transaction(fn) {
     // Suppress per-operation debounce scheduling inside the transaction.
-    // Perform exactly ONE flush at the end — same semantics as better-sqlite3.
+    // Call save() at the end to trigger a debounced flush rather than a synchronous 35MB write.
     return (...args) => {
       this._inTransaction = true;
       try {
@@ -211,7 +241,9 @@ class PureJsDatabase {
         return res;
       } finally {
         this._inTransaction = false;
-        if (this._dirty) this._writeFile(); // one flush for the whole batch
+        if (this._dirty) {
+          this.save();
+        }
       }
     };
   }
@@ -235,7 +267,6 @@ class PureJsDatabase {
   }
 
   executeRun(sql, params) {
-    this.load();
     // 1. DELETE
     if (/^DELETE\s+FROM/i.test(sql)) {
       const match = sql.match(/DELETE\s+FROM\s+([a-zA-Z0-9_]+)(?:\s+WHERE\s+(.+))?/i);
@@ -393,7 +424,6 @@ class PureJsDatabase {
   }
 
   executeSelect(sql, params) {
-    this.load();
     let remaining = sql.trim();
 
     // 1. LIMIT
@@ -441,7 +471,15 @@ class PureJsDatabase {
     const selectClause = fromMatch[1].trim();
     const primaryTable = fromMatch[2].trim();
 
-    let rows = (this.tables[primaryTable] || []).map(r => ({ ...r }));
+    let rows = this.tables[primaryTable] || [];
+
+    // WHERE filtering (Filter early before copy and join)
+    if (whereClause) {
+      rows = rows.filter(row => evaluateWhere(row, whereClause, params));
+    }
+
+    // Shallow copy matching rows
+    rows = rows.map(r => ({ ...r }));
 
     // Handle Join
     if (joinTable && joinOn && this.tables[joinTable]) {
@@ -463,11 +501,6 @@ class PureJsDatabase {
         joined.push(combined);
       }
       rows = joined;
-    }
-
-    // WHERE filtering
-    if (whereClause) {
-      rows = rows.filter(row => evaluateWhere(row, whereClause, params));
     }
 
     // Aggregations (COUNT(*), SUM(...))
@@ -529,16 +562,18 @@ class PureJsDatabase {
     }
 
     // LIMIT
-    // Column projection if specific columns requested (not '*')
+    // Column projection if specific columns requested (not '*' and not 'i.*')
     if (selectClause !== '*' && !/COUNT|SUM|AVG|MAX|MIN|DISTINCT/i.test(selectClause)) {
+      const hasWildcard = selectClause.split(',').some(c => c.trim() === '*' || c.trim().endsWith('.*'));
       const requestedCols = selectClause.split(',').map(c => {
         const parts = c.trim().split(/\s+as\s+/i);
         const colName = parts[0].trim().replace(/^[a-zA-Z0-9_]+\./, '');
         const alias = parts[1] ? parts[1].trim() : colName;
         return { colName, alias };
-      });
+      }).filter(c => c.colName !== '*');
+
       rows = rows.map(r => {
-        const projected = {};
+        const projected = hasWildcard ? { ...r } : {};
         for (const col of requestedCols) {
           projected[col.alias] = r[col.colName] !== undefined ? r[col.colName] : null;
         }
@@ -927,6 +962,13 @@ function initDatabase() {
     CREATE TABLE IF NOT EXISTS linkedin_campaigns;
     CREATE TABLE IF NOT EXISTS marketing_campaigns;
 
+    -- Traffic Analytics & Website Intelligence Tables
+    CREATE TABLE IF NOT EXISTS analytics_connections;
+    CREATE TABLE IF NOT EXISTS analytics_daily_metrics;
+    CREATE TABLE IF NOT EXISTS analytics_page_metrics;
+    CREATE TABLE IF NOT EXISTS analytics_source_metrics;
+    CREATE TABLE IF NOT EXISTS search_console_metrics;
+
     INSERT OR IGNORE INTO settings (key, value) VALUES
       ('app_name', 'SEO Audit Platform'),
       ('max_pages_default', '50'),
@@ -964,6 +1006,8 @@ function initDatabase() {
 
     INSERT OR IGNORE INTO api_providers (name, display_name, is_enabled) VALUES
       ('google_search_console', 'Google Search Console', 0),
+      ('ga4', 'Google Analytics 4', 0),
+      ('clarity', 'Microsoft Clarity', 0),
       ('ahrefs', 'Ahrefs', 0),
       ('semrush', 'Semrush', 0),
       ('dataforseo', 'DataForSEO', 0),

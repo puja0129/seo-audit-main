@@ -104,13 +104,67 @@ function compareAudits(auditId1, auditId2) {
       addedPages.push({ url, status: p2.http_status, depth: p2.crawl_depth });
     } else {
       const p1 = pages1Map.get(url);
+      const baselineIssues = p1.issues_count || 0;
+      const currentIssues = p2.issues_count || 0;
+      const issueDelta = currentIssues - baselineIssues;
+      const baselineRt = p1.response_time || 0;
+      const currentRt = p2.response_time || 0;
+      const rtDelta = currentRt - baselineRt;
+
       commonPages.push({
         url,
         baselineStatus: p1.http_status,
         currentStatus: p2.http_status,
-        baselineResponseTime: p1.response_time,
-        currentResponseTime: p2.response_time,
-        responseTimeDelta: (p2.response_time || 0) - (p1.response_time || 0)
+        baselineResponseTime: baselineRt,
+        currentResponseTime: currentRt,
+        responseTimeDelta: rtDelta,
+        baselineIssues,
+        currentIssues,
+        issueDelta
+      });
+    }
+  }
+
+  // Winning & Losing Pages (derived from 2 real snapshots)
+  const winningPages = [];
+  const losingPages = [];
+
+  for (const cp of commonPages) {
+    const isFixedStatus = cp.baselineStatus >= 400 && cp.currentStatus === 200;
+    const isResolvedIssues = cp.issueDelta < 0;
+    const isAccelerated = cp.baselineResponseTime > 0 && cp.currentResponseTime > 0 && cp.responseTimeDelta <= -150;
+
+    const isDegradedStatus = cp.baselineStatus === 200 && cp.currentStatus >= 400;
+    const isNewIssues = cp.issueDelta > 0;
+    const isSlowed = cp.baselineResponseTime > 0 && cp.currentResponseTime > 0 && cp.responseTimeDelta >= 250;
+
+    if (isFixedStatus || isResolvedIssues || isAccelerated) {
+      winningPages.push({
+        url: cp.url,
+        baselineStatus: cp.baselineStatus,
+        currentStatus: cp.currentStatus,
+        issueDelta: cp.issueDelta,
+        responseTimeDelta: cp.responseTimeDelta,
+        reasons: [
+          ...(isFixedStatus ? ['HTTP error resolved to 200 OK'] : []),
+          ...(isResolvedIssues ? [`${Math.abs(cp.issueDelta)} SEO issue(s) resolved`] : []),
+          ...(isAccelerated ? [`Response latency accelerated by ${Math.abs(cp.responseTimeDelta)}ms`] : [])
+        ]
+      });
+    }
+
+    if (isDegradedStatus || isNewIssues || isSlowed) {
+      losingPages.push({
+        url: cp.url,
+        baselineStatus: cp.baselineStatus,
+        currentStatus: cp.currentStatus,
+        issueDelta: cp.issueDelta,
+        responseTimeDelta: cp.responseTimeDelta,
+        reasons: [
+          ...(isDegradedStatus ? [`HTTP status degraded to ${cp.currentStatus}`] : []),
+          ...(isNewIssues ? [`${cp.issueDelta} new SEO issue(s) introduced`] : []),
+          ...(isSlowed ? [`Response latency degraded by +${cp.responseTimeDelta}ms`] : [])
+        ]
       });
     }
   }
@@ -118,6 +172,29 @@ function compareAudits(auditId1, auditId2) {
   for (const [url, p1] of pages1Map.entries()) {
     if (!pages2Map.has(url)) {
       removedPages.push({ url, status: p1.http_status });
+    }
+  }
+
+  // Keyword Ranking Progression (multi-snapshot)
+  const db = getDB();
+  const kw1 = db.prepare('SELECT keyword, position, search_volume FROM audit_keywords WHERE audit_id = ?').all(norm1.crawl.auditId);
+  const kw2 = db.prepare('SELECT keyword, position, search_volume FROM audit_keywords WHERE audit_id = ?').all(norm2.crawl.auditId);
+  const kw1Map = new Map(kw1.map(k => [k.keyword, k]));
+
+  const winningKeywords = [];
+  const losingKeywords = [];
+
+  for (const k2 of kw2) {
+    if (kw1Map.has(k2.keyword)) {
+      const k1 = kw1Map.get(k2.keyword);
+      if (k1.position && k2.position) {
+        const rankDelta = k1.position - k2.position; // Positive delta = improved position
+        if (rankDelta > 0) {
+          winningKeywords.push({ keyword: k2.keyword, baselinePosition: k1.position, currentPosition: k2.position, rankDelta });
+        } else if (rankDelta < 0) {
+          losingKeywords.push({ keyword: k2.keyword, baselinePosition: k1.position, currentPosition: k2.position, rankDelta });
+        }
+      }
     }
   }
 
@@ -130,18 +207,18 @@ function compareAudits(auditId1, auditId2) {
 
   return {
     baseline: {
-      id: norm1.crawl.auditId,
-      url: norm1.crawl.targetUrl,
-      crawledAt: norm1.crawl.crawledAt,
-      pagesCount: norm1.crawl.pagesCrawled,
-      overallScore: norm1.score.overall
+      id: norm1.auditId || norm1.crawl?.auditId,
+      url: norm1.url || norm1.crawl?.targetUrl,
+      crawledAt: norm1.createdAt || norm1.crawl?.crawledAt,
+      pagesCount: norm1.crawl?.pagesCrawled || 0,
+      overallScore: norm1.score?.overall || 0
     },
     comparison: {
-      id: norm2.crawl.auditId,
-      url: norm2.crawl.targetUrl,
-      crawledAt: norm2.crawl.crawledAt,
-      pagesCount: norm2.crawl.pagesCrawled,
-      overallScore: norm2.score.overall
+      id: norm2.auditId || norm2.crawl?.auditId,
+      url: norm2.url || norm2.crawl?.targetUrl,
+      crawledAt: norm2.createdAt || norm2.crawl?.crawledAt,
+      pagesCount: norm2.crawl?.pagesCrawled || 0,
+      overallScore: norm2.score?.overall || 0
     },
     trajectory,
     scores: scoreComparison,
@@ -158,8 +235,21 @@ function compareAudits(auditId1, auditId2) {
       addedCount: addedPages.length,
       removedCount: removedPages.length,
       commonCount: commonPages.length,
+      winningPagesCount: winningPages.length,
+      losingPagesCount: losingPages.length,
+      winningPages: winningPages.slice(0, 50),
+      losingPages: losingPages.slice(0, 50),
       added: addedPages.slice(0, 50),
       removed: removedPages.slice(0, 50)
+    },
+    keywords: {
+      winningKeywordsCount: winningKeywords.length,
+      losingKeywordsCount: losingKeywords.length,
+      winningKeywords: winningKeywords.slice(0, 50),
+      losingKeywords: losingKeywords.slice(0, 50),
+      status: (winningKeywords.length === 0 && losingKeywords.length === 0)
+        ? 'PROVIDER_DEPENDENT_OR_IDENTICAL: Live keyword rank deltas require SerpApi / DataForSEO rankings stored across audits.'
+        : 'TRACKED'
     }
   };
 }

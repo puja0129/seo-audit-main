@@ -1507,6 +1507,67 @@ async function generateExcelReport(auditId) {
     });
   }
 
+  // ── Traffic Analytics Worksheet ──────────────────────────────────────────
+  const wsTraffic = workbook.addWorksheet('Traffic Analytics');
+  wsTraffic.columns = [
+    { header: 'Date / Page / Metric', key: 'item', width: 35 },
+    { header: 'Sessions',             key: 'sessions', width: 15 },
+    { header: 'Users',                key: 'users', width: 15 },
+    { header: 'Page Views',           key: 'pageViews', width: 15 },
+    { header: 'Engagement Rate',      key: 'engagement', width: 18 },
+    { header: 'Conversions',          key: 'conversions', width: 15 },
+    { header: 'Source / Provider',    key: 'source', width: 25 },
+  ];
+  let dbTraffic = [];
+  try { dbTraffic = db.prepare('SELECT * FROM analytics_daily_metrics WHERE audit_id = ? ORDER BY date DESC LIMIT 30').all(auditId); } catch (e) {}
+  if (dbTraffic.length > 0) {
+    dbTraffic.forEach(function(t) {
+      wsTraffic.addRow({
+        item: t.date,
+        sessions: t.sessions || 0,
+        users: t.users || 0,
+        pageViews: t.page_views || 0,
+        engagement: (t.engagement_rate || 0) + '%',
+        conversions: t.conversions || 0,
+        source: 'Google Analytics 4'
+      });
+    });
+  } else {
+    wsTraffic.addRow({
+      item: 'Google Analytics 4 not connected',
+      sessions: 'N/A', users: 'N/A', pageViews: 'N/A', engagement: 'N/A', conversions: 'N/A',
+      source: 'Connect GA4 in Settings / Website Intelligence'
+    });
+  }
+
+  // ── Search Performance Worksheet ──────────────────────────────────────────
+  const wsSearchPerf = workbook.addWorksheet('Search Performance');
+  wsSearchPerf.columns = [
+    { header: 'Search Query', key: 'query', width: 35 },
+    { header: 'Page URL',     key: 'page', width: 45 },
+    { header: 'Clicks',       key: 'clicks', width: 12 },
+    { header: 'Impressions',  key: 'impressions', width: 15 },
+    { header: 'CTR (%)',      key: 'ctr', width: 12 },
+    { header: 'Avg Position', key: 'position', width: 14 },
+    { header: 'Date',         key: 'date', width: 15 },
+  ];
+  let dbGsc = [];
+  try { dbGsc = db.prepare('SELECT * FROM search_console_metrics WHERE audit_id = ? ORDER BY clicks DESC LIMIT 50').all(auditId); } catch (e) {}
+  if (dbGsc.length > 0) {
+    dbGsc.forEach(function(g) {
+      wsSearchPerf.addRow({
+        query: g.query, page: g.page_url, clicks: g.clicks || 0,
+        impressions: g.impressions || 0, ctr: (g.ctr || 0) + '%', position: g.position || 'N/A',
+        date: g.date || 'Recent'
+      });
+    });
+  } else {
+    wsSearchPerf.addRow({
+      query: 'Google Search Console not connected', page: 'N/A', clicks: 'N/A', impressions: 'N/A',
+      ctr: 'N/A', position: 'N/A', date: 'Connect GSC in Settings / Website Intelligence'
+    });
+  }
+
   const filename = 'seo_audit_' + audit.domain + '_' + Date.now() + '.xlsx';
   const filePath = path.join(STORAGE_REPORTS, filename);
   await workbook.xlsx.writeFile(filePath);

@@ -334,4 +334,101 @@ function getKeywordSummary(auditId) {
   }
 }
 
-module.exports = { runKeywordResearch, mapKeywordsToPages, getKeywordSummary };
+/**
+ * Internal Link Opportunity Suggester
+ * Finds unlinked mentions and high-relevance contextual internal linking candidates.
+ */
+function findInternalLinkOpportunities(auditId) {
+  const db = getDB();
+  const pages = db.prepare(`SELECT id, url, page_title, h1, h2_tags, meta_description, internal_links_count
+    FROM audit_pages WHERE audit_id = ? AND http_status = 200`).all(auditId);
+  if (!pages || pages.length < 2) {
+    return { totalOpportunities: 0, opportunities: [] };
+  }
+
+  const existingLinks = new Set(
+    db.prepare('SELECT source_page_id, target_url FROM page_links WHERE audit_id = ?').all(auditId)
+      .map(r => `${r.source_page_id}->${r.target_url}`)
+  );
+
+  // Inbound links map
+  const inboundCountMap = new Map();
+  db.prepare('SELECT target_url, COUNT(*) as cnt FROM page_links WHERE audit_id = ? GROUP BY target_url').all(auditId)
+    .forEach(r => inboundCountMap.set(r.target_url, r.cnt));
+
+  const keywords = db.prepare('SELECT keyword, intent FROM audit_keywords WHERE audit_id = ?').all(auditId);
+
+  const opportunities = [];
+
+  for (const targetPage of pages) {
+    const inbound = inboundCountMap.get(targetPage.url) || 0;
+    // Extract key tokens from target page
+    const titleTokens = (targetPage.page_title || targetPage.h1 || '')
+      .toLowerCase()
+      .split(/\W+/)
+      .filter(w => w.length > 4 && !['about', 'contact', 'home', 'privacy', 'terms'].includes(w));
+
+    // Also check any keywords associated
+    const targetKeywords = keywords
+      .filter(k => (targetPage.page_title || '').toLowerCase().includes(k.keyword.toLowerCase()))
+      .map(k => k.keyword);
+
+    for (const sourcePage of pages) {
+      if (sourcePage.id === targetPage.id) continue;
+      if (existingLinks.has(`${sourcePage.id}->${targetPage.url}`)) continue;
+
+      const sourceText = `${sourcePage.page_title || ''} ${sourcePage.h1 || ''} ${sourcePage.meta_description || ''} ${sourcePage.h2_tags || ''}`.toLowerCase();
+
+      // Check for keyword or topic match
+      let matchedKeyword = null;
+      for (const kw of targetKeywords) {
+        if (sourceText.includes(kw.toLowerCase())) {
+          matchedKeyword = kw;
+          break;
+        }
+      }
+
+      let matchedToken = null;
+      if (!matchedKeyword) {
+        for (const token of titleTokens) {
+          if (sourceText.includes(token)) {
+            matchedToken = token;
+            break;
+          }
+        }
+      }
+
+      if (matchedKeyword || matchedToken) {
+        const anchor = matchedKeyword || targetPage.h1 || targetPage.page_title || matchedToken;
+        const relevance = matchedKeyword ? 90 : 70;
+        opportunities.push({
+          sourcePageId: sourcePage.id,
+          sourceUrl: sourcePage.url,
+          sourceTitle: sourcePage.page_title,
+          targetPageId: targetPage.id,
+          targetUrl: targetPage.url,
+          targetTitle: targetPage.page_title,
+          suggestedAnchor: anchor,
+          currentInboundLinks: inbound,
+          relevanceScore: relevance,
+          rationale: `Source page discusses "${matchedKeyword || matchedToken}" but does not link to ${targetPage.url} (which has ${inbound} inbound links).`
+        });
+      }
+    }
+  }
+
+  // Sort by target underlinkedness (least inbound first) and then relevance
+  opportunities.sort((a, b) => a.currentInboundLinks - b.currentInboundLinks || b.relevanceScore - a.relevanceScore);
+
+  return {
+    totalOpportunities: opportunities.length,
+    opportunities: opportunities.slice(0, 50)
+  };
+}
+
+module.exports = {
+  runKeywordResearch,
+  mapKeywordsToPages,
+  getKeywordSummary,
+  findInternalLinkOpportunities
+};

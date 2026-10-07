@@ -1,0 +1,236 @@
+[
+  {
+    "code": "PAGE_UNREACHABLE",
+    "category": "technical",
+    "title": "Page unreachable — connection failed",
+    "severity": "critical"
+  },
+  {
+    "code": "SERVER_ERROR_5XX",
+    "category": "technical",
+    "title": "Server Error (HTTP ${page.http_status})",
+    "severity": "critical"
+  },
+  {
+    "code": "PAGE_NOT_FOUND_404",
+    "category": "technical",
+    "title": "Page returns 404 Not Found",
+    "severity": "high"
+  },
+  {
+    "code": "CLIENT_ERROR_4XX",
+    "category": "technical",
+    "title": "Client Error (HTTP ${page.http_status})",
+    "severity": "high"
+  },
+  {
+    "code": "REDIRECT_LOOP",
+    "category": "technical",
+    "title": "Redirect loop detected",
+    "severity": "critical"
+  },
+  {
+    "code": "MULTI_HOP_REDIRECT_CHAIN",
+    "category": "technical",
+    "title": "Redirect chain with ${page.redirect_hops} hops",
+    "severity": "medium"
+  },
+  {
+    "code": "SLOW_RESPONSE_TIME",
+    "category": "performance",
+    "title": "Very slow server response time (${page.response_time}ms)",
+    "severity": "high"
+  },
+  {
+    "code": "MODERATE_RESPONSE_TIME",
+    "category": "performance",
+    "title": "Moderate response time (${page.response_time}ms)",
+    "severity": "low"
+  },
+  {
+    "code": "MISSING_TITLE",
+    "category": "onpage",
+    "title": "Missing <title> tag",
+    "severity": "critical"
+  },
+  {
+    "code": "TITLE_TOO_SHORT",
+    "category": "onpage",
+    "title": "Title tag too short (${len} chars)",
+    "severity": "medium"
+  },
+  {
+    "code": "TITLE_TOO_LONG",
+    "category": "onpage",
+    "title": "Title tag too long (${len} chars)",
+    "severity": "low"
+  },
+  {
+    "code": "MISSING_META_DESCRIPTION",
+    "category": "onpage",
+    "title": "Missing meta description",
+    "severity": "medium"
+  },
+  {
+    "code": "META_DESC_TOO_SHORT",
+    "category": "onpage",
+    "title": "Meta description too short (${len} chars)",
+    "severity": "low"
+  },
+  {
+    "code": "META_DESC_TOO_LONG",
+    "category": "onpage",
+    "title": "Meta description too long (${len} chars)",
+    "severity": "low"
+  },
+  {
+    "code": "MISSING_H1",
+    "category": "onpage",
+    "title": "MISSING_H1",
+    "severity": "high"
+  },
+  {
+    "code": "MULTIPLE_H1",
+    "category": "onpage",
+    "title": "Multiple <h1> headings (${h1Count} found)",
+    "severity": "medium"
+  },
+  {
+    "code": "THIN_CONTENT_CRITICAL",
+    "category": "content",
+    "title": "Thin content (${words} words)",
+    "severity": "high"
+  },
+  {
+    "code": "LOW_WORD_COUNT",
+    "category": "content",
+    "title": "Low word count (${words} words)",
+    "severity": "low"
+  },
+  {
+    "code": "MISSING_CANONICAL",
+    "category": "indexability",
+    "title": "Missing canonical tag (rel=",
+    "severity": "medium"
+  },
+  {
+    "code": "NOINDEX_IMPORTANT_PAGE",
+    "category": "indexability",
+    "title": "Important page is blocked from indexing (noindex)",
+    "severity": "critical"
+  },
+  {
+    "code": "IMAGES_MISSING_ALT",
+    "category": "images",
+    "title": "${page.images_without_alt} images missing alt text",
+    "severity": "medium"
+  },
+  {
+    "code": "HTTP_INSECURE_PAGE",
+    "category": "security",
+    "title": "Page served over insecure HTTP",
+    "severity": "critical"
+  },
+  {
+    "code": "HSTS_HEADER_MISSING",
+    "category": "security",
+    "title": "Strict-Transport-Security (HSTS) header missing",
+    "severity": "low"
+  },
+  {
+    "code": "CSP_HEADER_MISSING",
+    "category": "security",
+    "title": "Content-Security-Policy (CSP) header missing",
+    "severity": "low"
+  },
+  {
+    "code": "MIXED_CONTENT",
+    "category": "security",
+    "title": "Mixed content (${page.mixed_content_count} HTTP resources on HTTPS page)",
+    "severity": "high"
+  },
+  {
+    "code": "MISSING_VIEWPORT",
+    "category": "accessibility",
+    "title": "Missing mobile viewport meta tag",
+    "severity": "high"
+  },
+  {
+    "code": "EMPTY_BUTTONS",
+    "category": "accessibility",
+    "title": "${page.empty_buttons_count} button(s) lack accessible text or labels",
+    "severity": "low"
+  },
+  {
+    "code": "INPUTS_MISSING_LABELS",
+    "category": "accessibility",
+    "title": "${page.inputs_missing_labels} form input(s) missing labels",
+    "severity": "low"
+  },
+  {
+    "code": "MISSING_LANG_ATTRIBUTE",
+    "category": "technical",
+    "title": "Missing <html lang=",
+    "severity": "low"
+  },
+  {
+    "code": "MISSING_OPEN_GRAPH",
+    "category": "onpage",
+    "title": "Missing Open Graph meta tags",
+    "severity": "low"
+  },
+  {
+    "code": "HEADING_HIERARCHY_SKIP",
+    "category": "onpage",
+    "title": "Heading hierarchy skips H2 (H3 used without H2)",
+    "severity": "low"
+  },
+  {
+    "code": "DUPLICATE_PAGE_TITLES",
+    "category": "onpage",
+    "title": "Duplicate <title> tag shared across ${urls.length} pages",
+    "severity": "high"
+  },
+  {
+    "code": "DUPLICATE_META_DESCRIPTION",
+    "category": "onpage",
+    "title": "Duplicate meta description shared across ${urls.length} pages",
+    "severity": "medium"
+  },
+  {
+    "code": "DUPLICATE_CONTENT_EXACT",
+    "category": "content",
+    "title": "Identical content detected across ${urls.length} pages",
+    "severity": "high"
+  },
+  {
+    "code": "KEYWORD_CANNIBALIZATION_H1",
+    "category": "content",
+    "title": "Potential Keyword Cannibalization: ",
+    "severity": "medium"
+  },
+  {
+    "code": "NEAR_DUPLICATE_CONTENT",
+    "category": "content",
+    "title": "Potential near-duplicate content — ${simPercent}% similarity",
+    "severity": "medium"
+  },
+  {
+    "code": "MISSING_ROBOTS_TXT",
+    "category": "technical",
+    "title": "robots.txt file not found",
+    "severity": "medium"
+  },
+  {
+    "code": "MISSING_SITEMAP",
+    "category": "technical",
+    "title": "XML sitemap not found",
+    "severity": "high"
+  },
+  {
+    "code": "WWW_CONSISTENCY",
+    "category": "technical",
+    "title": "Inconsistent www / non-www URLs discovered",
+    "severity": "medium"
+  }
+]

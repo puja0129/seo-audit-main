@@ -1,0 +1,134 @@
+[
+  {
+    "test": "SSRF Blocked: Localhost IPv4",
+    "expected": "Blocked (400/403)",
+    "actual": "Status 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+    "pass": true
+  },
+  {
+    "test": "SSRF Blocked: Localhost Hostname",
+    "expected": "Blocked (400/403)",
+    "actual": "Status 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+    "pass": true
+  },
+  {
+    "test": "SSRF Blocked: Private IP 192.168.1.1",
+    "expected": "Blocked (400/403)",
+    "actual": "Status 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+    "pass": true
+  },
+  {
+    "test": "SSRF Blocked: Private IP 10.0.0.1",
+    "expected": "Blocked (400/403)",
+    "actual": "Status 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+    "pass": true
+  },
+  {
+    "test": "SSRF Blocked: Decimal Encoded Localhost",
+    "expected": "Blocked (400/403)",
+    "actual": "Status 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+    "pass": true
+  },
+  {
+    "test": "SSRF Blocked: IPv6 Loopback",
+    "expected": "Blocked (400/403)",
+    "actual": "Status 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+    "pass": true
+  },
+  {
+    "test": "SSRF Blocked: Cloud Metadata 169.254.169.254",
+    "expected": "Blocked (400/403)",
+    "actual": "Status 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+    "pass": true
+  },
+  {
+    "test": "Unauthenticated: GET /api/audits",
+    "expected": "401/403",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "test": "Unauthenticated: POST /api/audits",
+    "expected": "401/403",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "test": "Unauthenticated: GET /api/reports/some-audit",
+    "expected": "401/403",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "test": "Unauthenticated: POST /api/reports/pdf/some-audit",
+    "expected": "401/403",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "test": "Unauthenticated: GET /api/admin/users",
+    "expected": "401/403",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "test": "Unauthenticated: GET /api/growth/leads",
+    "expected": "401/403",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "test": "Unauthenticated: GET /api/automation/workflows",
+    "expected": "401/403",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "test": "IDOR: User B cannot view User A audit",
+    "expected": "403 Forbidden",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "test": "IDOR: User B cannot delete User A audit",
+    "expected": "403 Forbidden",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "test": "IDOR: User B cannot view User A analytics",
+    "expected": "403 Forbidden",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "test": "IDOR: User B cannot download User A report",
+    "expected": "403 Forbidden",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "test": "IDOR: User B cannot view User A workflow",
+    "expected": "403 Forbidden",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "test": "RBAC: Normal user cannot access Admin panel",
+    "expected": "403 Forbidden",
+    "actual": "403",
+    "pass": true
+  },
+  {
+    "test": "Token: Invalid token returns 401",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  },
+  {
+    "test": "Token: Tampered token returns 401",
+    "expected": "401",
+    "actual": "401",
+    "pass": true
+  }
+]

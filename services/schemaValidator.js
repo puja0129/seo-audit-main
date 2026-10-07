@@ -185,6 +185,54 @@ function validateSchema(schemaItem) {
       }
       break;
 
+    case 'videoobject':
+      if (!data.name) errors.push('Missing required property: "name"');
+      if (!data.description) errors.push('Missing required property: "description"');
+      if (!data.thumbnailUrl && !data.thumbnail) errors.push('Missing required property: "thumbnailUrl"');
+      if (!data.uploadDate) errors.push('Missing required property: "uploadDate"');
+      if (!data.contentUrl && !data.embedUrl) warnings.push('Recommended property missing: "contentUrl" or "embedUrl"');
+      break;
+
+    case 'event':
+      if (!data.name) errors.push('Missing required property: "name"');
+      if (!data.startDate) errors.push('Missing required property: "startDate"');
+      if (!data.location) errors.push('Missing required property: "location"');
+      if (!data.endDate) warnings.push('Recommended property missing: "endDate"');
+      if (!data.offers) warnings.push('Recommended property missing: "offers" (ticket pricing)');
+      break;
+
+    case 'howto':
+      if (!data.name) errors.push('Missing required property: "name"');
+      if (!data.step && !data.itemListElement) errors.push('Missing required property: "step" (list of HowToStep)');
+      if (!data.totalTime) warnings.push('Recommended property missing: "totalTime"');
+      break;
+
+    case 'recipe':
+      if (!data.name) errors.push('Missing required property: "name"');
+      if (!data.image) errors.push('Missing required property: "image"');
+      if (!data.recipeIngredient && !data.ingredients) warnings.push('Recommended property missing: "recipeIngredient"');
+      if (!data.recipeInstructions) warnings.push('Recommended property missing: "recipeInstructions"');
+      break;
+
+    case 'jobposting':
+      if (!data.title) errors.push('Missing required property: "title"');
+      if (!data.description) errors.push('Missing required property: "description"');
+      if (!data.datePosted) errors.push('Missing required property: "datePosted"');
+      if (!data.hiringOrganization) errors.push('Missing required property: "hiringOrganization"');
+      if (!data.jobLocation) warnings.push('Recommended property missing: "jobLocation"');
+      break;
+
+    case 'course':
+      if (!data.name) errors.push('Missing required property: "name"');
+      if (!data.description) errors.push('Missing required property: "description"');
+      if (!data.provider) errors.push('Missing required property: "provider"');
+      break;
+
+    case 'webpage':
+      if (!data.name && !data.headline) warnings.push('Recommended property missing: "name"');
+      if (!data.url) warnings.push('Recommended property missing: "url"');
+      break;
+
     default:
       // Generic validation for other schemas
       if (Object.keys(data).length <= 2) {

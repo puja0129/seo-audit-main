@@ -370,12 +370,18 @@ class WorkerPool {
 
 // ─── URL Discovery (Fast, no page render) ─────────────────────────────────────
 
-async function discoverUrls(baseUrl, robotsObj, sitemapUrls, timeout) {
+async function discoverUrls(baseUrl, robotsObj, sitemapUrls, timeout, isLocalMode = false) {
   const discovered = new Set();
 
   // Add homepage
   const normalized = normalizeUrl(baseUrl, baseUrl);
   if (normalized) discovered.add(normalized);
+
+  const isSameHost = (h1, h2) => {
+    if (h1 === h2) return true;
+    if (isLocalMode && (h1 === 'localhost' || h1 === '127.0.0.1') && (h2 === 'localhost' || h2 === '127.0.0.1')) return true;
+    return false;
+  };
 
   // Add sitemap URLs
   for (const u of sitemapUrls) {
@@ -384,7 +390,7 @@ async function discoverUrls(baseUrl, robotsObj, sitemapUrls, timeout) {
       try {
         const parsed = new URL(n);
         const base   = new URL(baseUrl);
-        if (parsed.hostname.replace(/^www\./,'') === base.hostname.replace(/^www\./, '')) {
+        if (isSameHost(parsed.hostname.replace(/^www\./,''), base.hostname.replace(/^www\./, ''))) {
           discovered.add(n);
         }
       } catch {}
@@ -393,7 +399,7 @@ async function discoverUrls(baseUrl, robotsObj, sitemapUrls, timeout) {
 
   // Fetch homepage to extract navigation links
   try {
-    const result = await fetchPageWithRedirects(baseUrl, timeout, 1024);
+    const result = await fetchPageWithRedirects(baseUrl, timeout, 1024, isLocalMode);
     if (result.data && typeof result.data === 'string' && result.contentType.includes('html')) {
       const $ = cheerio.load(result.data);
       const links = extractLinks($, baseUrl, baseUrl);
@@ -446,12 +452,14 @@ async function runCrawl(auditId) {
     db.prepare('UPDATE audits SET current_stage = ?, current_activity = ? WHERE id = ?')
       .run('Robots.txt Analysis', 'Fetching and parsing robots.txt directives', auditId);
 
+    console.log('[CRAWLER TRACE] Stage 2: Robots...');
     const robotsResult = await analyzeRobots(auditId, baseUrl, 5000);
     const robotsObj    = robotsResult.raw_content
       ? robotsParser(`${new URL(baseUrl).origin}/robots.txt`, robotsResult.raw_content)
       : null;
 
     // ── Stage 3: Sitemap ────────────────────────────────────────────────────
+    console.log('[CRAWLER TRACE] Stage 3: Sitemap...');
     db.prepare('UPDATE audits SET current_stage = ?, current_activity = ? WHERE id = ?')
       .run('Sitemap Discovery', 'Fetching and parsing XML sitemap URLs', auditId);
 
@@ -459,10 +467,12 @@ async function runCrawl(auditId) {
     const sitemapUrls   = new Set(sitemapResult.urlsList || []);
 
     // ── Stage 4: URL Discovery ──────────────────────────────────────────────
+    console.log('[CRAWLER TRACE] Stage 4: URL Discovery...');
     db.prepare('UPDATE audits SET current_stage = ?, current_activity = ? WHERE id = ?')
       .run('URL Discovery', 'Collecting URLs from sitemap, navigation, and homepage', auditId);
 
-    const initialDiscovered = await discoverUrls(baseUrl, robotsObj, sitemapUrls, 10000);
+    const initialDiscovered = await discoverUrls(baseUrl, robotsObj, sitemapUrls, 10000, isLocalMode);
+    console.log('[CRAWLER TRACE] Stage 4 done. Initial URLs:', initialDiscovered.size);
 
     // Priority queue: homepage(0) > sitemap(1) > nav(2) > deeper(3)
     const visited = new Set();
@@ -474,7 +484,10 @@ async function runCrawl(auditId) {
       if (!norm || visited.has(norm) || shouldSkipUrl(norm)) return;
       try {
         const parsed = new URL(norm);
-        if (parsed.hostname.replace(/^www\./,'') !== baseDomain) return;
+        const parsedHost = parsed.hostname.replace(/^www\./,'');
+        const isSame = (parsedHost === baseDomain) ||
+          (isLocalMode && (parsedHost === 'localhost' || parsedHost === '127.0.0.1') && (baseDomain === 'localhost' || baseDomain === '127.0.0.1'));
+        if (!isSame) return;
       } catch { return; }
       if (isBlockedUrl(norm, isLocalMode)) return;
       visited.add(norm);
@@ -496,14 +509,12 @@ async function runCrawl(auditId) {
     db.prepare('UPDATE audits SET current_stage = ?, current_activity = ? WHERE id = ?')
       .run('Crawling', `Starting ${concurrency} concurrent crawler workers`, auditId);
 
-    const pool       = new WorkerPool(concurrency);
-    const promises   = [];
-    let pageCount    = 0;
-    let isPartial    = false;
-    const depths     = [];
+    const activeWorkers = new Set();
+    let pageCount       = 0;
+    let isPartial       = false;
+    const depths        = [];
     // Throttle progress UPDATEs: write at most once every PROGRESS_INTERVAL pages.
-    // In-memory values are always current; only the DB write is deferred.
-    const PROGRESS_INTERVAL = 5; // ~10 writes for a 50-page audit instead of 50
+    const PROGRESS_INTERVAL = 5;
     let lastProgressWrite   = 0;
     let lastProgressUrl     = '';
 
@@ -524,21 +535,19 @@ async function runCrawl(auditId) {
       } catch {}
     }
 
-    // Process queue with concurrent workers
-    while ((queue.length > 0 || !pool.idle) && pageCount < maxPages) {
-      // ── Cancellation check ────────────────────────────────────────────────
+    // Process queue with controlled concurrency and zero event-loop blocking
+    while ((queue.length > 0 || activeWorkers.size > 0) && pageCount < maxPages) {
+      // Cancellation check
       if (isCancelled(auditId)) {
         console.log(`🛑 Audit ${auditId}: cancelled by user at page ${pageCount}`);
-        await Promise.allSettled(promises);
+        await Promise.allSettled(Array.from(activeWorkers));
         flushProgress(true);
         if (typeof db.forceSave === 'function') db.forceSave();
         _cleanupCancel(auditId);
-        // Status already set to 'cancelled' by the route handler
         return;
       }
 
-      // Fill workers while queue has items and we haven't hit limits
-      while (queue.length > 0 && pageCount < maxPages) {
+      while (queue.length > 0 && activeWorkers.size < concurrency && pageCount < maxPages) {
         const item = queue.shift();
 
         if (item.depth > maxDepth) continue;
@@ -570,12 +579,10 @@ async function runCrawl(auditId) {
         pageCount++;
         depths.push(item.depth);
         lastProgressUrl = item.url;
-
-        // Write progress to DB at configured intervals (not every page).
         flushProgress();
 
-        // Launch worker
-        const promise = pool.run(() => crawlSinglePage({
+        // Launch single-page crawl worker
+        const workerPromise = crawlSinglePage({
           item, auditId, baseUrl, baseDomain,
           sitemapUrls, robotsObj, timeout, maxSizeKb,
           isLocalMode, maxDepth, crawlDelay,
@@ -585,29 +592,26 @@ async function runCrawl(auditId) {
                 enqueue(link.url, currentDepth + 1, 3, 'crawl');
               }
             }
-            // Re-sort after new additions
             queue.sort((a, b) => a.priority - b.priority || a.depth - b.depth);
           }
-        })).catch(err => {
+        }).catch(err => {
           console.warn(`Worker error for ${item.url}:`, err.message);
         });
 
-        promises.push(promise);
+        activeWorkers.add(workerPromise);
+        workerPromise.finally(() => {
+          activeWorkers.delete(workerPromise);
+        });
 
-        // Small yield to allow concurrent work
         if (crawlDelay > 0 && pageCount % concurrency === 0) {
           await new Promise(r => setTimeout(r, crawlDelay));
         }
       }
 
-      // Wait for at least one worker to free up before continuing
-      if (promises.length > 0) {
-        await Promise.race(promises.map(p => p.catch(() => {})));
-        // Clean settled promises
-        for (let i = promises.length - 1; i >= 0; i--) {
-          const state = await Promise.race([promises[i].then(() => 'done').catch(() => 'done'), Promise.resolve('pending')]);
-          if (state === 'done') promises.splice(i, 1);
-        }
+      if (activeWorkers.size > 0) {
+        await Promise.race(Array.from(activeWorkers));
+      } else if (queue.length === 0) {
+        break;
       }
 
       if (pageCount >= maxPages && queue.length > 0) {
@@ -616,12 +620,11 @@ async function runCrawl(auditId) {
       }
     }
 
-    // Wait for all remaining workers
-    await Promise.allSettled(promises);
+    // Wait for all remaining active workers
+    await Promise.allSettled(Array.from(activeWorkers));
 
     // Force-flush final progress so the UI sees the final page count.
     flushProgress(true);
-    // Force a DB file write now if using PureJsDatabase (ensures progress is on disk).
     if (typeof db.forceSave === 'function') db.forceSave();
 
     if (isPartial) {
@@ -630,30 +633,39 @@ async function runCrawl(auditId) {
         .run('Crawl Limit Reached', `Page limit (${maxPages}) reached. ${remaining} URLs discovered but not crawled.`, auditId);
     }
 
+    console.log('[CRAWLER TRACE] Stage 5 done! pageCount:', pageCount);
+
     // ── Stage 6: SEO Rule Engine (on stored data) ───────────────────────────
     // Check cancellation before each analysis stage
     if (isCancelled(auditId)) return;
+    console.log('[CRAWLER TRACE] Stage 6: Issue Engine...');
     db.prepare('UPDATE audits SET status = ?, current_stage = ?, current_activity = ? WHERE id = ?')
       .run('analyzing', 'Issue Detection', 'Running 50+ deterministic SEO rule checks across all crawled pages', auditId);
     await runIssueEngine(auditId);
+    console.log('[CRAWLER TRACE] Stage 6 done.');
 
     // ── Stage 6b: Benchmark Detailed Audit Checks ───────────────────────────
     if (isCancelled(auditId)) return;
+    console.log('[CRAWLER TRACE] Stage 6b: Benchmark Checks...');
     db.prepare('UPDATE audits SET current_stage = ?, current_activity = ? WHERE id = ?')
       .run('Benchmark Checks', 'Evaluating 100+ granular PASS/WARNING/FAIL SEO checks and evidence', auditId);
     try {
       await runDetailedCheckEngine(auditId);
+      console.log('[CRAWLER TRACE] Stage 6b done.');
     } catch (checkErr) {
       console.warn('[Crawler] Detailed check engine warning:', checkErr.message);
     }
 
     // ── Stage 7: Parallel analysis modules ─────────────────────────────────
     if (isCancelled(auditId)) return;
+    console.log('[CRAWLER TRACE] Stage 7: Scoring...');
     db.prepare('UPDATE audits SET current_stage = ?, current_activity = ? WHERE id = ?')
       .run('Scoring', 'Computing 11-category weighted SEO health scores', auditId);
     await calculateAuditScore(auditId);
+    console.log('[CRAWLER TRACE] Stage 7 done.');
 
     // ── Stage 8: AI Search / GEO Readiness ─────────────────────────────────
+    console.log('[CRAWLER TRACE] Stage 8: AI Search / GEO...');
     db.prepare('UPDATE audits SET current_stage = ?, current_activity = ? WHERE id = ?')
       .run('AI Search Readiness', 'Evaluating GEO & AI bot accessibility signals', auditId);
     try {
@@ -662,14 +674,18 @@ async function runCrawl(auditId) {
         VALUES (?, 'geo_readiness', 'AI Search & GEO Readiness', ?, 'high', 'ai_search')`).run(
         auditId, JSON.stringify(aiReadiness)
       );
+      console.log('[CRAWLER TRACE] Stage 8 done.');
     } catch (e) {
       console.warn('GEO analysis warning:', e.message);
     }
 
     // ── Stage 9: Near-Duplicate Detection ──────────────────────────────────
+    console.log('[CRAWLER TRACE] Stage 9: Near-Duplicate Detection...');
     await detectNearDuplicates(auditId);
+    console.log('[CRAWLER TRACE] Stage 9 done.');
 
     // ── Stage 10: Finalize ──────────────────────────────────────────────────
+    console.log('[CRAWLER TRACE] Stage 10: Finalizing...');
     const issueCount = db.prepare('SELECT COUNT(*) as cnt FROM seo_issues WHERE audit_id = ?').get(auditId).cnt || 0;
     db.prepare('UPDATE audits SET issues_found = ? WHERE id = ?').run(issueCount, auditId);
 
@@ -697,6 +713,18 @@ async function runCrawl(auditId) {
 
     console.log(`✅ Audit ${auditId}: ${pageCount} pages, ${issueCount} issues, avg depth ${avgDepth}, status: ${finalStatus}`);
 
+    // Trigger registered automation workflows (non-blocking)
+    try {
+      const { triggerAuditAutomations } = require('./automationEngine');
+      triggerAuditAutomations(auditId, 'audit_completed', {
+        pagesCrawled: pageCount,
+        issuesFound: issueCount,
+        finalStatus
+      }).catch(wfErr => console.warn(`[CRAWLER] Automation trigger non-fatal notice: ${wfErr.message}`));
+    } catch (wfLoadErr) {
+      console.warn(`[CRAWLER] Could not trigger automations: ${wfLoadErr.message}`);
+    }
+
   } catch (err) {
     console.error(`❌ Audit ${auditId} failed:`, err.message);
     if (isCancelled(auditId)) {
@@ -707,6 +735,13 @@ async function runCrawl(auditId) {
     db.prepare(`UPDATE audits SET status = 'failed', error_message = ?,
       current_stage = 'Audit Failed', current_activity = ?, finished_at = ? WHERE id = ?`)
       .run(err.message, err.message, new Date().toISOString(), auditId);
+
+    // Trigger failure workflows if configured
+    try {
+      const { triggerAuditAutomations } = require('./automationEngine');
+      triggerAuditAutomations(auditId, 'audit_failed', { error: err.message })
+        .catch(() => {});
+    } catch {}
   } finally {
     _cleanupCancel(auditId);
   }

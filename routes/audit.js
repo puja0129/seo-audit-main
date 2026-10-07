@@ -12,6 +12,8 @@ const { buildNormalizedAudit } = require('../services/auditModel');
 const { compareAudits } = require('../services/historyService');
 const { compareWithCompetitor } = require('../services/competitorService');
 const { getAuditChecks, runDetailedCheckEngine } = require('../services/detailedCheckEngine');
+const { generateLlmsTxt, validateLlmsTxt } = require('../services/llmsTxtService');
+const { findInternalLinkOpportunities } = require('../services/keywordService');
 const {
   requireAuth,
   validateDeviceForAudit,
@@ -855,6 +857,46 @@ router.post('/:id/competitor-crawl', requireAuth, async (req, res) => {
       competitorAuditId,
       message: 'Competitor crawl started in background'
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/audits/:id/llms-txt - Get structured JSON preview & validation for llms.txt
+router.get('/:id/llms-txt', requireAuth, async (req, res) => {
+  try {
+    const access = checkAuditAccess(req.params.id, req.user);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
+
+    const result = generateLlmsTxt(req.params.id);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/audits/:id/llms.txt - Get raw standard Markdown formatted llms.txt
+router.get('/:id/llms.txt', requireAuth, async (req, res) => {
+  try {
+    const access = checkAuditAccess(req.params.id, req.user);
+    if (!access.allowed) return res.status(access.status).send(`Error: ${access.error}`);
+
+    const result = generateLlmsTxt(req.params.id);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.send(result.rawMarkdown);
+  } catch (err) {
+    res.status(500).send(`Error generating llms.txt: ${err.message}`);
+  }
+});
+
+// GET /api/audits/:id/link-opportunities - Get contextual internal link suggestions
+router.get('/:id/link-opportunities', requireAuth, async (req, res) => {
+  try {
+    const access = checkAuditAccess(req.params.id, req.user);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
+
+    const opportunities = findInternalLinkOpportunities(req.params.id);
+    res.json({ success: true, auditId: req.params.id, ...opportunities });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

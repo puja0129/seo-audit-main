@@ -625,22 +625,35 @@ function _runIssueEngineInternal(db, auditId) {
   }
 
   // Orphan Pages (200 OK pages with 0 internal links pointing to them)
-  const allPages200 = db.prepare('SELECT id, url, page_type FROM audit_pages WHERE audit_id = ? AND http_status = 200').all(auditId);
+  const allPages200 = db.prepare('SELECT id, url, page_type, is_in_sitemap, word_count, is_indexable, crawl_depth FROM audit_pages WHERE audit_id = ? AND http_status = 200').all(auditId);
   const linkedTargets = new Set(
     db.prepare('SELECT DISTINCT target_url FROM page_links WHERE audit_id = ?').all(auditId).map(r => r.target_url)
   );
 
   for (const p of allPages200) {
     if (p.page_type !== 'homepage' && !linkedTargets.has(p.url)) {
+      const isSitemapOnly = p.is_in_sitemap === 1;
+      const isHighValue = (p.is_indexable === 1 || p.is_indexable === null) && (p.word_count || 0) > 250;
+      const severity = isHighValue ? 'high' : 'medium';
+      const code = isSitemapOnly ? 'ORPHAN_SITEMAP_PAGE' : 'ORPHAN_PAGE';
+      const title = isSitemapOnly
+        ? 'Orphan page declared in XML sitemap with 0 inbound internal links'
+        : 'Orphan page — no internal links pointing to it';
+      const description = isSitemapOnly
+        ? `${p.url} is listed in the XML sitemap but has 0 internal links pointing to it from any crawled page. Search engines may consider this a neglected or disconnected page.`
+        : `${p.url} was discovered but has 0 internal links from other crawled pages (crawl depth ${p.crawl_depth || 0}).`;
+
       createIssue(db, auditId, p.id, {
-        category: 'links', code: 'ORPHAN_PAGE',
-        title: 'Orphan page — no internal links pointing to it',
-        description: `${p.url} was discovered but has 0 internal links from other crawled pages.`,
-        severity: 'medium',
-        impact: 'Orphan pages receive zero internal PageRank equity and may be dropped from search engine indexes.',
-        recommendation: 'Add internal links from relevant contextual pages or navigation menus.',
+        category: 'links', code,
+        title,
+        description,
+        severity,
+        impact: isHighValue
+          ? 'High-value indexable content is orphaned from internal navigation, preventing search bots from discovering updates and severely diluting PageRank equity.'
+          : 'Orphan pages receive zero internal PageRank equity and may be dropped from search engine indexes.',
+        recommendation: 'Add internal links from relevant contextual pages, category hubs, or main navigation menus.',
         current: '0 internal links',
-        recommended: 'At least 1-3 internal links'
+        recommended: 'At least 2-5 internal contextual links'
       });
     }
   }
