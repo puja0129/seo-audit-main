@@ -1,0 +1,122 @@
+{
+  "name": "Vortex Aziel — Audit Completed Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vortex-audit-completed",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "node-trigger-audit-completed",
+      "name": "Vortex Audit Completed Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.eventType }}",
+              "operation": "equal",
+              "value2": "audit_completed"
+            }
+          ]
+        }
+      },
+      "id": "node-filter-status",
+      "name": "Verify Event Type",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            { "name": "auditId", "value": "={{ $json.data.auditId }}" },
+            { "name": "url", "value": "={{ $json.data.url }}" },
+            { "name": "overallScore", "value": "={{ $json.data.overall_score }}" },
+            { "name": "correlationId", "value": "={{ $json.correlationId }}" },
+            { "name": "status", "value": "processed" }
+          ]
+        }
+      },
+      "id": "node-format-payload",
+      "name": "Format Audit Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [680, 240]
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "={{ $env.APP_URL || 'http://localhost:3000' }}/api/automation/n8n/webhook",
+        "options": {
+          "headers": {
+            "Content-Type": "application/json",
+            "X-Vortex-Secret": "={{ $env.N8N_WEBHOOK_SECRET  }}"
+          }
+        },
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "action", "value": "workflow_callback" },
+            { "name": "data", "value": "={{ { status: 'success', auditId: $json.auditId, processedAt: $now } }}" }
+          ]
+        }
+      },
+      "id": "node-vortex-callback",
+      "name": "Callback to Vortex Aziel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [900, 240]
+    }
+  ],
+  "connections": {
+    "Vortex Audit Completed Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify Event Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Event Type": {
+      "main": [
+        [
+          {
+            "node": "Format Audit Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Audit Summary": {
+      "main": [
+        [
+          {
+            "node": "Callback to Vortex Aziel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "vortex-aziel-antigravity"
+  }
+}

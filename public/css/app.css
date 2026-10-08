@@ -5454,3 +5454,136 @@ global-footer {
   white-space: pre-wrap;
   word-break: break-all;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SITESERVE: PROTECTED REPORT ACCESS, COPY/PASTE & SCREENSHOT PROTECTION
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+#protectedReportViewerModal {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(0.5rem, 2vw, 1.5rem);
+  box-sizing: border-box;
+}
+
+/* 1. Role-Aware Text Selection Protection */
+body.user-role-normal .protected-report-content,
+body.user-role-normal #protectedReportViewerModal .protected-viewer-body,
+body.user-role-normal #view-reports-export .card {
+  -webkit-user-select: none !important;
+  -moz-user-select: none !important;
+  -ms-user-select: none !important;
+  user-select: none !important;
+}
+
+body.user-role-admin .protected-report-content,
+body.user-role-admin #protectedReportViewerModal .protected-viewer-body,
+body.user-role-admin #view-reports-export .card {
+  -webkit-user-select: auto !important;
+  -moz-user-select: auto !important;
+  -ms-user-select: auto !important;
+  user-select: auto !important;
+}
+
+/* 2. Print Protection for Normal Users */
+@media print {
+  body.user-role-normal #protectedReportViewerModal,
+  body.user-role-normal #view-reports-export,
+  body.user-role-normal .protected-report-content,
+  body.user-role-normal #mainAppView {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  body.user-role-normal::after {
+    content: "SiteServe — Protected Report Content Cannot Be Printed. Administrator Access Required.";
+    display: block !important;
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #ef4444;
+    text-align: center;
+    padding: 5rem 2rem;
+  }
+
+  body.user-role-admin #protectedReportViewerModal,
+  body.user-role-admin #view-reports-export,
+  body.user-role-admin .protected-report-content {
+    display: block !important;
+    visibility: visible !important;
+  }
+}
+
+/* 3. Subtle Dynamic Watermark Overlay for Normal Users */
+.protected-watermark-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+  background-repeat: repeat;
+  background-size: 320px 220px;
+  opacity: 0.14;
+}
+
+/* 4. Privacy Screen Shield on Window Blur / Inactive State */
+.protected-screen-shield {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+}
+
+.screen-shield-card {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 12px;
+  padding: 2rem 2.5rem;
+  max-width: 440px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+}
+
+.screen-shield-card h5 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #F8FAFC;
+  margin: 0.5rem 0 0.5rem 0;
+}
+
+.screen-shield-card p {
+  font-size: 0.85rem;
+  color: #94A3B8;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* 5. In-App Protected Report Viewer Modal */
+.protected-viewer-modal-content {
+  position: relative;
+}
+
+.admin-only-notice {
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+}

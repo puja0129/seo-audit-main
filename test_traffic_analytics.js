@@ -15,9 +15,10 @@
  */
 
 'use strict';
+require('dotenv').config();
 
 const axios = require('axios');
-const BASE_URL = 'http://127.0.0.1:3000';
+const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
 
 async function runTests() {
   console.log('🧪 Starting Traffic Analytics & Website Intelligence Test Suite...\n');
@@ -38,8 +39,8 @@ async function runTests() {
     // 1. Authenticate Admin
     console.log('--- Step 1: Authentication ---');
     const loginRes = await axios.post(`${BASE_URL}/api/auth/login`, {
-      usernameOrEmail: 'PUJA',
-      password: 'Puja@2901'
+      usernameOrEmail: process.env.ADMIN_USERNAME || 'PUJA',
+      password: process.env.ADMIN_PASSWORD
     });
     assert(loginRes.status === 200 && Boolean(loginRes.data.token), 'Admin login successful');
     const adminToken = loginRes.data.token;

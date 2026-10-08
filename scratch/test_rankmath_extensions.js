@@ -1,10 +1,11 @@
+require('dotenv').config();
 const axios = require('axios');
-const BASE_URL = 'http://127.0.0.1:3000';
+const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
 
 (async () => {
   console.log('🧪 Testing Rank Math Benchmark Extensions in Vortex Aziel...\n');
 
-  const login = await axios.post(`${BASE_URL}/api/auth/login`, { usernameOrEmail: 'PUJA', password: 'Puja@2901' });
+  const login = await axios.post(`${BASE_URL}/api/auth/login`, { usernameOrEmail: 'PUJA', password: process.env.ADMIN_PASSWORD });
   const token = login.data.token;
   const headers = { Authorization: `Bearer ${token}` };
 

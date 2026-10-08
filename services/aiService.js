@@ -26,7 +26,7 @@ const PROVIDERS = {
   gemini: {
     name: 'Google Gemini',
     endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
-    defaultModel: 'gemini-1.5-flash',
+    defaultModel: 'gemini-flash-latest',
     costPer1kTokens: { input: 0.000075, output: 0.0003 }
   },
   groq: {
@@ -187,7 +187,10 @@ async function callAnthropic(apiKey, model, messages, temperature, maxTokens) {
 // ─── LLM Call — Gemini ───────────────────────────────────────────────────────
 
 async function callGemini(apiKey, model, messages, temperature, maxTokens) {
-  const url = PROVIDERS.gemini.endpoint.replace('{model}', model) + `?key=${apiKey}`;
+  const activeModel = (!model || model === 'gemini-1.5-flash' || model === 'gemini-1.5-pro' || model === 'gemini-2.5-flash')
+    ? 'gemini-flash-latest'
+    : model;
+  const url = PROVIDERS.gemini.endpoint.replace('{model}', activeModel) + `?key=${apiKey}`;
   const parts = messages.map(m => ({ text: `[${m.role.toUpperCase()}] ${m.content}` }));
   const response = await axios.post(
     url,
@@ -456,10 +459,10 @@ async function testProvider(providerName, apiKey, model) {
 
   try {
     let result;
-    if (providerName === 'openai') result = await callOpenAI(apiKey, testModel, messages, 0.1, 50);
-    else if (providerName === 'groq') result = await callGroq(apiKey, testModel, messages, 0.1, 50);
-    else if (providerName === 'anthropic') result = await callAnthropic(apiKey, testModel, messages, 0.1, 50);
-    else if (providerName === 'gemini') result = await callGemini(apiKey, testModel, messages, 0.1, 50);
+    if (providerName === 'openai') result = await callOpenAI(apiKey, testModel, messages, 0.1, 200);
+    else if (providerName === 'groq') result = await callGroq(apiKey, testModel, messages, 0.1, 200);
+    else if (providerName === 'anthropic') result = await callAnthropic(apiKey, testModel, messages, 0.1, 200);
+    else if (providerName === 'gemini') result = await callGemini(apiKey, testModel, messages, 0.1, 200);
     else return { ok: false, error: `Unknown provider: ${providerName}` };
 
     const durationMs = Date.now() - startTime;

@@ -1,8 +1,9 @@
+require('dotenv').config();
 const axios = require('axios');
 const path = require('path');
 const fs = require('fs');
 
-const BASE_URL = 'http://localhost:3000';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
 
 function extractCookies(res) {
   const setCookies = res.headers['set-cookie'] || [];
@@ -164,10 +165,9 @@ async function runTests() {
     assert(afterLogoutRes.status === 401, `GET /api/audits after logout returns 401 (got ${afterLogoutRes.status})`);
 
     // 10. Dedicated Admin Login & Access Test
-    console.log('\nTest 10: Dedicated Admin Account (PUJA)');
     const adminLoginRes = await axios.post(`${BASE_URL}/api/auth/login`, {
-      usernameOrEmail: 'lakumpooja808@gmail.com',
-      password: 'Puja@2901'
+      usernameOrEmail: process.env.ADMIN_USERNAME || 'PUJA',
+      password: process.env.ADMIN_PASSWORD
     }, { validateStatus: () => true });
     assert(adminLoginRes.status === 200, 'Admin login succeeded');
     const adminToken = adminLoginRes.data.token;

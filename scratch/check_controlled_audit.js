@@ -1,6 +1,6 @@
 const axios = require('axios');
 (async () => {
-  const login = await axios.post('http://127.0.0.1:3000/api/auth/login', { usernameOrEmail: 'PUJA', password: 'Puja@2901' });
+  const login = await axios.post('http://127.0.0.1:3000/api/auth/login', { usernameOrEmail: 'PUJA', password: process.env.ADMIN_PASSWORD || '' });
   const token = login.data.token;
   const res = await axios.get('http://127.0.0.1:3000/api/audits/a546c9d6-022f-48d0-a8ef-1d154f3dc6b2', {
     headers: { Authorization: 'Bearer ' + token }

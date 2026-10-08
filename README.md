@@ -87,15 +87,15 @@ The system includes a pre-seeded, dedicated superuser administrative account des
 | Attribute | Value | Description |
 | :--- | :--- | :--- |
 | **Username** | `PUJA` | Case-insensitive login identifier (matches `PUJA`, `puja`, `Puja`). |
-| **Email** | `lakumpooja808@gmail.com` | Primary administrative email address. |
-| **Phone** | `8758632908` | Registered administrator contact number. |
+| **Email** | `[REDACTED]` | Primary administrative email address. |
+| **Phone** | `[REDACTED]` | Registered administrator contact number. |
 | **Role** | `admin` | Elevated role bypassing tenant restrictions and audit limits. |
 | **Audit Limit** | `999999` (Unlimited) | Never restricted by the 1-audit user quota. |
 | **Audit Status** | `available` | Permanently available; never transitions to `locked`. |
 | **Device Policy** | Multi-Device Enabled | Permitted to log in and audit from multiple devices/browsers simultaneously. |
 
 > [!IMPORTANT]
-> **Production Password Setup:** In development, the initial password is `Puja@2901`. For production deployments, pass `ADMIN_PASSWORD` via environment variables or update credentials immediately via the settings dashboard. Passwords are encrypted with PBKDF2 (100,000 SHA-512 iterations with a unique 16-byte cryptographic salt).
+> **Production Password Setup:** Configured via `ADMIN_PASSWORD` in `.env`. For production deployments, pass a strong cryptographic secret via environment variables. Passwords are encrypted with PBKDF2 (100,000 SHA-512 iterations with a unique 16-byte cryptographic salt).
 
 ---
 
@@ -510,7 +510,7 @@ npm start
 ```
 
 * **Web Application:** `http://localhost:3000`
-* **Admin Superuser:** Sign in with `PUJA` / `Puja@2901`
+* **Admin Superuser:** Sign in with the credentials defined in `.env` (`ADMIN_USERNAME` / `ADMIN_PASSWORD`)
 
 ---
 

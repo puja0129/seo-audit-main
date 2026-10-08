@@ -404,6 +404,41 @@ async function triggerAuditAutomations(auditId, eventType = 'audit_completed', m
     const audit = db.prepare('SELECT * FROM audits WHERE id = ?').get(auditId);
     if (!audit) return [];
 
+    // Dispatch event to n8n (Antigravity n8n integration)
+    try {
+      const n8nService = require('./n8nService');
+      n8nService.dispatchToN8n(eventType, {
+        auditId,
+        url: audit.url,
+        overall_score: audit.overall_score,
+        domain: audit.domain,
+        pagesCrawled: metadata.pagesCrawled || 0,
+        issuesFound: metadata.issuesFound || 0,
+        ...metadata
+      }).catch(err => console.warn('[n8n Dispatch Notice]:', err.message));
+
+      // If critical issues detected on audit complete, dispatch critical_issue_detected event
+      if (eventType === 'audit_completed') {
+        const criticalIssues = db.prepare("SELECT * FROM seo_issues WHERE audit_id = ? AND severity = 'critical'").all(auditId);
+        if (criticalIssues && criticalIssues.length > 0) {
+          for (const ci of criticalIssues) {
+            n8nService.dispatchToN8n('critical_issue_detected', {
+              auditId,
+              website: audit.url,
+              pageUrl: ci.url || audit.url,
+              issueCode: ci.issue_code,
+              severity: 'critical',
+              category: ci.category,
+              evidence: ci.evidence || 'Discovered during audit',
+              description: ci.description || ci.title
+            }).catch(() => {});
+          }
+        }
+      }
+    } catch (n8nErr) {
+      console.warn('[AutomationEngine] n8n dispatch exception:', n8nErr.message);
+    }
+
     const activeWfs = db.prepare("SELECT * FROM automation_workflows WHERE status = 'active'").all();
     const triggered = [];
 

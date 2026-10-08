@@ -1,0 +1,121 @@
+{
+  "name": "Vortex Aziel — Report Dispatch Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vortex-report-dispatch",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "node-trigger-report-dispatch",
+      "name": "Report Generated Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.data.filename }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "id": "node-verify-report-exists",
+      "name": "Verify Report Generated",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            { "name": "auditId", "value": "={{ $json.data.auditId }}" },
+            { "name": "filename", "value": "={{ $json.data.filename }}" },
+            { "name": "format", "value": "={{ $json.data.format || 'pdf' }}" },
+            { "name": "downloadUrl", "value": "={{ ($env.APP_URL || 'http://localhost:3000') + '/api/reports/download/' + $json.data.filename }}" },
+            { "name": "recipientEmail", "value": "={{ $json.data.recipientEmail || '' }}" }
+          ]
+        }
+      },
+      "id": "node-format-report-dispatch",
+      "name": "Format Delivery Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [680, 240]
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "={{ $env.APP_URL || 'http://localhost:3000' }}/api/automation/n8n/webhook",
+        "options": {
+          "headers": {
+            "Content-Type": "application/json",
+            "X-Vortex-Secret": "={{ $env.N8N_WEBHOOK_SECRET  }}"
+          }
+        },
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "action", "value": "workflow_callback" },
+            { "name": "data", "value": "={{ { status: 'report_delivered', filename: $json.filename, deliveredAt: $now } }}" }
+          ]
+        }
+      },
+      "id": "node-callback-report",
+      "name": "Confirm Delivery to Vortex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [900, 240]
+    }
+  ],
+  "connections": {
+    "Report Generated Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify Report Generated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Report Generated": {
+      "main": [
+        [
+          {
+            "node": "Format Delivery Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Delivery Payload": {
+      "main": [
+        [
+          {
+            "node": "Confirm Delivery to Vortex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "vortex-aziel-antigravity"
+  }
+}

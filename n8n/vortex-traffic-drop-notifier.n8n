@@ -1,0 +1,130 @@
+{
+  "name": "Vortex Aziel — Real Traffic Drop Notifier",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vortex-traffic-drop",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "node-trigger-traffic-drop",
+      "name": "Traffic Drop Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.data.analyticsStatus }}",
+              "operation": "notEqual",
+              "value2": "NOT_CONNECTED"
+            }
+          ],
+          "number": [
+            {
+              "value1": "={{ $json.data.percentageDrop }}",
+              "operation": "largerEqual",
+              "value2": 20
+            }
+          ]
+        }
+      },
+      "id": "node-verify-real-traffic",
+      "name": "Verify Real Analytics Connected & Drop >= 20%",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            { "name": "auditId", "value": "={{ $json.data.auditId }}" },
+            { "name": "domain", "value": "={{ $json.data.domain }}" },
+            { "name": "provider", "value": "={{ $json.data.provider }}" },
+            { "name": "dropPercent", "value": "={{ $json.data.percentageDrop }}" },
+            { "name": "currentSessions", "value": "={{ $json.data.currentSessions }}" },
+            { "name": "previousSessions", "value": "={{ $json.data.previousSessions }}" }
+          ]
+        }
+      },
+      "id": "node-format-traffic-alert",
+      "name": "Format Traffic Anomaly Alert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [680, 240]
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "={{ $env.APP_URL || 'http://localhost:3000' }}/api/automation/n8n/webhook",
+        "options": {
+          "headers": {
+            "Content-Type": "application/json",
+            "X-Vortex-Secret": "={{ $env.N8N_WEBHOOK_SECRET  }}"
+          }
+        },
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "action", "value": "workflow_callback" },
+            { "name": "data", "value": "={{ { status: 'traffic_alert_logged', domain: $json.domain, dropPercent: $json.dropPercent } }}" }
+          ]
+        }
+      },
+      "id": "node-callback-traffic",
+      "name": "Log Anomaly in Vortex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [900, 240]
+    }
+  ],
+  "connections": {
+    "Traffic Drop Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify Real Analytics Connected & Drop >= 20%",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Real Analytics Connected & Drop >= 20%": {
+      "main": [
+        [
+          {
+            "node": "Format Traffic Anomaly Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Traffic Anomaly Alert": {
+      "main": [
+        [
+          {
+            "node": "Log Anomaly in Vortex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "vortex-aziel-antigravity"
+  }
+}

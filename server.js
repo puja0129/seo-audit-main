@@ -33,14 +33,24 @@ try {
 
 try { 
   const cors = require('cors'); 
+  const isProd = process.env.NODE_ENV === 'production';
+  let allowedOrigins = true;
+  if (process.env.ALLOWED_ORIGINS) {
+    allowedOrigins = process.env.ALLOWED_ORIGINS.split(',').map(s => s.trim());
+  } else if (isProd && process.env.APP_URL && process.env.APP_URL !== 'http://localhost:3000') {
+    allowedOrigins = [process.env.APP_URL];
+  }
   const corsOptions = {
-    origin: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',').map(s => s.trim()) : true,
+    origin: allowedOrigins,
     credentials: true
   };
   app.use(cors(corsOptions)); 
 } catch {}
 try { const compression = require('compression'); app.use(compression()); } catch {}
-try { const morgan = require('morgan'); app.use(morgan('dev')); } catch {}
+try { 
+  const morgan = require('morgan'); 
+  app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev')); 
+} catch {}
 
 // Cookie parser (required for HttpOnly device token cookies)
 try {
@@ -145,8 +155,12 @@ app.get('*', (req, res) => {
 
 // Global error handler
 app.use((err, req, res, next) => {
-  console.error('Unhandled error:', err);
   const isProd = process.env.NODE_ENV === 'production';
+  if (isProd) {
+    console.error('Unhandled error:', err.message || 'Internal server error');
+  } else {
+    console.error('Unhandled error:', err);
+  }
   res.status(500).json({ 
     error: 'Internal server error', 
     message: isProd ? 'An unexpected error occurred. Please contact support.' : (err.message || 'Internal server error') 

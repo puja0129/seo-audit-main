@@ -1,0 +1,166 @@
+{
+  "name": "Vortex Aziel — WhatsApp Business Notifier",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vortex-whatsapp-notify",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "node-trigger-whatsapp",
+      "name": "WhatsApp Notification Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $env.WHATSAPP_BUSINESS_TOKEN }}",
+              "operation": "isNotEmpty"
+            },
+            {
+              "value1": "={{ $env.WHATSAPP_PHONE_NUMBER_ID }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "id": "node-check-whatsapp-creds",
+      "name": "Check Approved WhatsApp Cloud API Credentials",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            { "name": "status", "value": "NOT_CONNECTED" },
+            { "name": "delivered", "value": "false" },
+            { "name": "message", "value": "WhatsApp Business API credentials not configured. Never simulated." }
+          ]
+        }
+      },
+      "id": "node-whatsapp-not-connected",
+      "name": "Enforce Honest NOT_CONNECTED Status",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [680, 420]
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "={{ 'https://graph.facebook.com/v19.0/' + $env.WHATSAPP_PHONE_NUMBER_ID + '/messages' }}",
+        "options": {
+          "headers": {
+            "Authorization": "={{ 'Bearer ' + $env.WHATSAPP_BUSINESS_TOKEN }}",
+            "Content-Type": "application/json"
+          }
+        },
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "messaging_product", "value": "whatsapp" },
+            { "name": "to", "value": "={{ $json.data.recipientPhone }}" },
+            { "name": "type", "value": "text" },
+            { "name": "text", "value": "={{ { body: $json.data.messageText } }}" }
+          ]
+        }
+      },
+      "id": "node-send-whatsapp-api",
+      "name": "Send Message via Official WhatsApp Cloud API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [680, 200]
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "={{ $env.APP_URL || 'http://localhost:3000' }}/api/automation/n8n/webhook",
+        "options": {
+          "headers": {
+            "Content-Type": "application/json",
+            "X-Vortex-Secret": "={{ $env.N8N_WEBHOOK_SECRET  }}"
+          }
+        },
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "action", "value": "workflow_callback" },
+            { "name": "data", "value": "={{ { provider: 'whatsapp_business', status: $json.status || 'sent', delivered: $json.delivered !== 'false', result: $json } }}" }
+          ]
+        }
+      },
+      "id": "node-callback-whatsapp",
+      "name": "Callback WhatsApp Status to Vortex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [900, 240]
+    }
+  ],
+  "connections": {
+    "WhatsApp Notification Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check Approved WhatsApp Cloud API Credentials",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Approved WhatsApp Cloud API Credentials": {
+      "main": [
+        [
+          {
+            "node": "Send Message via Official WhatsApp Cloud API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enforce Honest NOT_CONNECTED Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Message via Official WhatsApp Cloud API": {
+      "main": [
+        [
+          {
+            "node": "Callback WhatsApp Status to Vortex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enforce Honest NOT_CONNECTED Status": {
+      "main": [
+        [
+          {
+            "node": "Callback WhatsApp Status to Vortex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "vortex-aziel-antigravity"
+  }
+}

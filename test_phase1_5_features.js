@@ -23,14 +23,15 @@
  */
 
 'use strict';
+require('dotenv').config();
 
 const axios = require('axios');
 const path = require('path');
 const fs = require('fs');
 
 const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
-const ADMIN_USER = 'PUJA';
-const ADMIN_PASS = 'Puja@2901';
+const ADMIN_USER = process.env.ADMIN_USERNAME || 'PUJA';
+const ADMIN_PASS = process.env.ADMIN_PASSWORD;
 
 async function runTests() {
   console.log('🧪 Starting Phase 1-5 Feature Verification Suite...\n');

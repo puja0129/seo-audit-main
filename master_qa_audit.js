@@ -1,3 +1,4 @@
+require('dotenv').config();
 const http = require('http');
 const https = require('https');
 const axiosLib = require('axios');
@@ -497,9 +498,9 @@ async function runMasterQA() {
   // ============================================================================
   console.log('\n--- MODULE 5: DEDICATED ADMIN ACCOUNT (PUJA) & UNLIMITED AUDITS ---');
 
-  const ADMIN_USER = 'PUJA';
-  const ADMIN_EMAIL = 'lakumpooja808@gmail.com';
-  const ADMIN_PASS = 'Puja@2901';
+  const ADMIN_USER = process.env.ADMIN_USERNAME || 'PUJA';
+  const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'lakumpooja808@gmail.com';
+  const ADMIN_PASS = process.env.ADMIN_PASSWORD;
   let adminToken = null;
   let adminCookies = null;
 

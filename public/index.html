@@ -1658,8 +1658,8 @@
               <button type="button" class="btn btn-sm btn-secondary" onclick="rerunCurrentAudit()" title="Re-scan this website">
                 <i class="fa-solid fa-rotate"></i> <span>Re-run Scan</span>
               </button>
-              <button type="button" class="btn btn-sm btn-secondary" onclick="generatePDF()" title="Download PDF Report">
-                <i class="fa-solid fa-file-pdf" style="color: #38BDF8;"></i> <span>PDF</span>
+              <button type="button" class="btn btn-sm btn-secondary" id="overviewPdfBtn" onclick="handleOverviewPdfClick()" title="PDF Report">
+                <i class="fa-solid fa-file-pdf" style="color: #38BDF8;"></i> <span id="overviewPdfBtnText">PDF</span>
               </button>
               <button type="button" class="btn btn-sm" style="color: var(--critical); border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.05);" onclick="deleteCurrentAudit()" title="Delete this audit permanently">
                 <i class="fa-solid fa-trash"></i> <span>Delete Audit</span>
@@ -2821,9 +2821,11 @@
             </div>
 
             <div>
-              <button id="genPdfBtn" class="btn btn-primary" style="width: 100%;" onclick="generatePDF()">
-                <i class="fa-solid fa-file-pdf"></i> Generate & Download PDF
-              </button>
+              <div id="pdfActionContainer">
+                <button id="genPdfBtn" class="btn btn-primary" style="width: 100%;" onclick="generatePDF()">
+                  <i class="fa-solid fa-file-pdf"></i> Generate & Download PDF
+                </button>
+              </div>
               <div id="pdfDownloadStatus" style="margin-top: 0.75rem; display: none;"></div>
             </div>
           </div>
@@ -3134,6 +3136,46 @@
               <button class="btn btn-outline-primary btn-sm" onclick="loadAutomationView()">
                 <i class="fa-solid fa-rotate"></i> Refresh
               </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Antigravity n8n Integration Status Card -->
+        <div class="card mb-4" id="n8nIntegrationStatusCard" style="border-left: 4px solid var(--primary); background: var(--card-bg);">
+          <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+              <span style="display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 8px; background: rgba(255, 109, 90, 0.15); color: #ff6d5a; font-weight: 800; font-size: 1.1rem;">n8n</span>
+              <div>
+                <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Antigravity n8n Integration</h4>
+                <div style="font-size: 0.8rem; color: var(--secondary);">Bidirectional event dispatching, loop protection &amp; file-based Atom workflows (*.n8n)</div>
+              </div>
+            </div>
+            <div id="n8nConnectionBadge">
+              <span class="pill badge-secondary"><i class="fa-solid fa-spinner fa-spin"></i> Checking n8n...</span>
+            </div>
+          </div>
+          <div class="card-body" style="padding: 1.25rem;">
+            <div class="grid-3" style="gap: 1rem; margin-bottom: 1rem;">
+              <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.85rem;">
+                <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--secondary); font-weight: 700; margin-bottom: 0.35rem;">Environment &amp; Client</div>
+                <div id="n8nClientInfo" style="font-size: 0.88rem; font-weight: 600; color: var(--text-dark);">Antigravity n8n Atom (v3.25.74)</div>
+                <div id="n8nClientMode" style="font-size: 0.76rem; color: var(--secondary); margin-top: 0.2rem;">File-Based (*.n8n)</div>
+              </div>
+              <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.85rem;">
+                <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--secondary); font-weight: 700; margin-bottom: 0.35rem;">Inbound Webhook Endpoint</div>
+                <div style="display: flex; align-items: center; gap: 0.4rem;">
+                  <code style="font-size: 0.78rem; background: var(--card-bg); padding: 0.2rem 0.4rem; border-radius: 4px; border: 1px solid var(--border); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">/api/automation/n8n/webhook</code>
+                </div>
+                <div style="font-size: 0.76rem; color: var(--secondary); margin-top: 0.2rem;">HMAC / Bearer Authenticated</div>
+              </div>
+              <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.85rem;">
+                <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--secondary); font-weight: 700; margin-bottom: 0.35rem;">Safety Controls</div>
+                <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-dark);">Loop Depth &le; 3 &middot; Dedup TTL: 10m</div>
+                <div style="font-size: 0.76rem; color: var(--low); margin-top: 0.2rem;"><i class="fa-solid fa-shield-halved"></i> Tenant Isolated</div>
+              </div>
+            </div>
+            <div id="n8nWorkflowsPills" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+              <!-- Discovered *.n8n workflow files badges -->
             </div>
           </div>
         </div>
@@ -3798,6 +3840,63 @@
             Each account includes <strong>1 free SEO audit</strong>. Username, phone, and email must be unique.
           </p>
         </form>
+      </div>
+    </div>
+  <!-- ─── SiteServe Protected Report Viewer Modal ────────────────────────────── -->
+  <div class="modal" id="protectedReportViewerModal" style="display: none;" role="dialog" aria-labelledby="protectedViewerTitle" aria-modal="true">
+    <div class="modal-backdrop" onclick="closeProtectedPdfViewer()"></div>
+    <div class="modal-content modal-xl protected-viewer-modal-content" style="max-width: 95vw; width: 1100px; height: 90vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; background: var(--card-bg); border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); z-index: 1050; position: relative;">
+      
+      <!-- Viewer Header -->
+      <div class="protected-viewer-header" style="display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1.25rem; border-bottom: 1px solid var(--border); background: var(--bg-card); flex-shrink: 0;">
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <span class="brand-badge" style="background: rgba(56, 189, 248, 0.15); color: #38BDF8; padding: 0.25rem 0.6rem; border-radius: 6px; font-size: 0.8rem; font-weight: 700;">
+            <i class="fa-solid fa-shield-halved"></i> SiteServe
+          </span>
+          <div>
+            <h4 id="protectedViewerTitle" style="margin: 0; font-size: 1rem; font-weight: 700; color: var(--text-dark);">
+              Protected Audit Report
+            </h4>
+            <span id="protectedViewerSubtitle" style="font-size: 0.75rem; color: var(--secondary);">
+              Confidential In-App View
+            </span>
+          </div>
+        </div>
+        
+        <!-- Actions Bar -->
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <span id="protectedViewerRoleBadge" class="pill badge-info" style="font-size: 0.72rem;">Read-Only View</span>
+          
+          <!-- Admin-Only Download in Viewer -->
+          <button id="viewerAdminDownloadBtn" class="btn btn-sm btn-primary" style="display: none;" onclick="adminDownloadFromViewer()">
+            <i class="fa-solid fa-download"></i> Download PDF
+          </button>
+          <button id="viewerAdminPrintBtn" class="btn btn-sm btn-secondary" style="display: none;" onclick="adminPrintFromViewer()">
+            <i class="fa-solid fa-print"></i> Print
+          </button>
+          
+          <button type="button" class="btn btn-sm btn-icon" onclick="closeProtectedPdfViewer()" title="Close Viewer" style="background: transparent; border: none; font-size: 1.25rem; color: var(--text); cursor: pointer; padding: 0.2rem 0.5rem;">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+      
+      <!-- Viewer Body with Watermark and Shield -->
+      <div class="protected-viewer-body" id="protectedViewerBody" style="flex: 1; position: relative; overflow: hidden; background: #0f172a;">
+        <!-- Dynamic Watermark Overlay for Normal Users -->
+        <div id="protectedReportWatermark" class="protected-watermark-overlay" style="display: none;" aria-hidden="true"></div>
+        
+        <!-- Privacy Screen on Blur / Screenshot Deterrent Overlay -->
+        <div id="protectedScreenShield" class="protected-screen-shield" style="display: none;" aria-hidden="true">
+          <div class="screen-shield-card">
+            <i class="fa-solid fa-shield-halved fa-2x" style="color: var(--primary); margin-bottom: 0.75rem;"></i>
+            <h5>SiteServe Content Protection</h5>
+            <p>Protected content obscured while window is inactive or screen capture is detected.</p>
+          </div>
+        </div>
+        
+        <!-- PDF / Report Frame -->
+        <iframe id="protectedPdfFrame" src="about:blank" style="width: 100%; height: 100%; border: none; display: block;" title="SiteServe Protected Report"></iframe>
       </div>
     </div>
   </div>

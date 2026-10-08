@@ -14,7 +14,7 @@ async function testPhase6Cancel() {
   // 1. Authenticate as admin
   const loginRes = await axios.post(`${BASE_URL}/api/auth/login`, {
     usernameOrEmail: 'PUJA',
-    password: 'Puja@2901'
+    password: process.env.ADMIN_PASSWORD || ''
   });
   const token = loginRes.data.token;
 

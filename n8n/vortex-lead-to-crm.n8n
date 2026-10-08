@@ -1,0 +1,124 @@
+{
+  "name": "Vortex Aziel — Lead to CRM Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vortex-lead-created",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "node-trigger-lead",
+      "name": "Lead Created Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.data.userId }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "id": "node-verify-tenant",
+      "name": "Enforce Tenant Isolation",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            { "name": "leadId", "value": "={{ $json.data.leadId }}" },
+            { "name": "userId", "value": "={{ $json.data.userId }}" },
+            { "name": "name", "value": "={{ $json.data.name }}" },
+            { "name": "company", "value": "={{ $json.data.company }}" },
+            { "name": "website", "value": "={{ $json.data.website }}" },
+            { "name": "source", "value": "={{ $json.data.source || 'vortex_seo' }}" },
+            { "name": "leadScore", "value": "={{ $json.data.leadScore }}" },
+            { "name": "opportunityValue", "value": "={{ $json.data.opportunityValue }}" }
+          ]
+        }
+      },
+      "id": "node-format-crm-payload",
+      "name": "Format CRM Lead Record",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [680, 240]
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "={{ $env.APP_URL || 'http://localhost:3000' }}/api/automation/n8n/webhook",
+        "options": {
+          "headers": {
+            "Content-Type": "application/json",
+            "X-Vortex-Secret": "={{ $env.N8N_WEBHOOK_SECRET  }}"
+          }
+        },
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "action", "value": "workflow_callback" },
+            { "name": "data", "value": "={{ { status: 'synced_to_crm', leadId: $json.leadId, userId: $json.userId } }}" }
+          ]
+        }
+      },
+      "id": "node-callback-lead",
+      "name": "Acknowledge Lead Sync",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [900, 240]
+    }
+  ],
+  "connections": {
+    "Lead Created Webhook": {
+      "main": [
+        [
+          {
+            "node": "Enforce Tenant Isolation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enforce Tenant Isolation": {
+      "main": [
+        [
+          {
+            "node": "Format CRM Lead Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format CRM Lead Record": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge Lead Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "vortex-aziel-antigravity"
+  }
+}

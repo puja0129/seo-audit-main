@@ -9,7 +9,7 @@ const AUDIT_ID = 'd446b8ae-352b-4800-b545-899b622f4a32';
   console.log('Testing Report Exports for Audit:', AUDIT_ID);
   const loginRes = await axios.post(`${BASE_URL}/api/auth/login`, {
     usernameOrEmail: 'PUJA',
-    password: 'Puja@2901'
+    password: process.env.ADMIN_PASSWORD || ''
   });
   const token = loginRes.data.token;
   const headers = { Authorization: `Bearer ${token}` };

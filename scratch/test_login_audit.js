@@ -5,7 +5,7 @@ const BASE_URL = 'http://127.0.0.1:3000';
   try {
     const loginRes = await axios.post(`${BASE_URL}/api/auth/login`, {
       usernameOrEmail: 'PUJA',
-      password: 'Puja@2901'
+      password: process.env.ADMIN_PASSWORD || ''
     });
     console.log('Login res:', loginRes.status, loginRes.data);
     const token = loginRes.data.token;

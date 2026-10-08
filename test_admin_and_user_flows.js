@@ -4,8 +4,11 @@
  * Admin vs. Normal User Access Control, IDOR Protection, and System Isolation
  */
 
+'use strict';
+require('dotenv').config();
+
 const axios = require('axios');
-const BASE_URL = 'http://localhost:3000';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
 
 async function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -185,8 +188,8 @@ async function run15StepTests() {
     // Step 10: Log in as Admin (PUJA)
     // -------------------------------------------------------------
     const adminLoginRes = await axios.post(`${BASE_URL}/api/auth/login`, {
-      usernameOrEmail: 'lakumpooja808@gmail.com',
-      password: 'Puja@2901'
+      usernameOrEmail: process.env.ADMIN_USERNAME || 'PUJA',
+      password: process.env.ADMIN_PASSWORD
     }, { validateStatus: () => true });
     adminToken = adminLoginRes.data?.token;
 

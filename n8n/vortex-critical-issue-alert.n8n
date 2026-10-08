@@ -1,0 +1,125 @@
+{
+  "name": "Vortex Aziel — Critical SEO Issue Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vortex-critical-issue",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "node-trigger-critical-issue",
+      "name": "Critical Issue Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.eventType }}",
+              "operation": "equal",
+              "value2": "critical_issue_detected"
+            }
+          ]
+        }
+      },
+      "id": "node-verify-severity",
+      "name": "Validate Critical Severity",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            { "name": "auditId", "value": "={{ $json.data.auditId }}" },
+            { "name": "website", "value": "={{ $json.data.website }}" },
+            { "name": "pageUrl", "value": "={{ $json.data.pageUrl }}" },
+            { "name": "issueCode", "value": "={{ $json.data.issueCode }}" },
+            { "name": "severity", "value": "critical" },
+            { "name": "category", "value": "={{ $json.data.category }}" },
+            { "name": "evidence", "value": "={{ $json.data.evidence }}" },
+            { "name": "description", "value": "={{ $json.data.description }}" }
+          ]
+        }
+      },
+      "id": "node-format-critical-alert",
+      "name": "Extract Real Issue Details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [680, 240]
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "={{ $env.APP_URL || 'http://localhost:3000' }}/api/automation/n8n/webhook",
+        "options": {
+          "headers": {
+            "Content-Type": "application/json",
+            "X-Vortex-Secret": "={{ $env.N8N_WEBHOOK_SECRET  }}"
+          }
+        },
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "action", "value": "workflow_callback" },
+            { "name": "data", "value": "={{ { status: 'alert_dispatched', issueCode: $json.issueCode, notifiedAt: $now } }}" }
+          ]
+        }
+      },
+      "id": "node-callback-critical",
+      "name": "Acknowledge Critical Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [900, 240]
+    }
+  ],
+  "connections": {
+    "Critical Issue Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Critical Severity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Critical Severity": {
+      "main": [
+        [
+          {
+            "node": "Extract Real Issue Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Real Issue Details": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge Critical Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "vortex-aziel-antigravity"
+  }
+}

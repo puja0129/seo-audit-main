@@ -1,5 +1,6 @@
+require('dotenv').config();
 const axios = require('axios');
-const BASE_URL = 'http://127.0.0.1:3000';
+const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
 
 (async () => {
   console.log('========================================================================');
@@ -10,7 +11,7 @@ const BASE_URL = 'http://127.0.0.1:3000';
 
   // 1. SSRF Attacks in 'live' audit mode
   console.log('--- 1. SSRF PROTECTION ---');
-  const adminLogin = await axios.post(`${BASE_URL}/api/auth/login`, { usernameOrEmail: 'PUJA', password: 'Puja@2901' });
+  const adminLogin = await axios.post(`${BASE_URL}/api/auth/login`, { usernameOrEmail: 'PUJA', password: process.env.ADMIN_PASSWORD });
   const adminToken = adminLogin.data.token;
   const adminHeaders = { Authorization: `Bearer ${adminToken}` };
 

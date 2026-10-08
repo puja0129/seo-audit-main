@@ -29,10 +29,10 @@
 ### Environment Variables Present in `.env`:
 * `PORT=3000`
 * `NODE_ENV=development`
-* `ADMIN_EMAIL=lakumpooja808@gmail.com`
+* `ADMIN_EMAIL=[REDACTED]`
 * `ADMIN_USERNAME=PUJA`
 * `ADMIN_PASSWORD=[CONFIDENTIAL - STORED]`
-* `ADMIN_PHONE=8758632908`
+* `ADMIN_PHONE=[REDACTED]`
 * `ALLOW_LOCAL_CRAWL=1`
 
 ### Provider API Status (Honest Verification):

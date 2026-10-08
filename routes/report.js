@@ -44,9 +44,21 @@ router.post('/pdf/:auditId', requireAuth, async (req, res) => {
     if (!access.allowed) return res.status(access.status).json({ error: access.error });
 
     const report = await generatePDFReport(req.params.auditId);
-    // Ensure download url routes through protected download endpoint
     if (report && report.filename) {
-      report.url = `/api/reports/download/${report.filename}`;
+      const isAdmin = req.user.role === 'admin';
+      report.downloadAllowed = isAdmin;
+      report.url = isAdmin ? `/api/reports/download/${report.filename}` : null;
+      report.viewUrl = `/api/reports/view/${report.filename}`;
+      try {
+        const n8nService = require('../services/n8nService');
+        n8nService.dispatchToN8n('report_generated', {
+          auditId: req.params.auditId,
+          filename: report.filename,
+          format: 'pdf',
+          downloadUrl: report.url,
+          userId: req.user.id
+        }, { userId: req.user.id }).catch(() => {});
+      } catch {}
     }
     res.json({ success: true, report });
   } catch (err) {
@@ -62,7 +74,9 @@ router.post('/excel/:auditId', requireAuth, async (req, res) => {
 
     const report = await generateExcelReport(req.params.auditId);
     if (report && report.filename) {
+      report.downloadAllowed = true;
       report.url = `/api/reports/download/${report.filename}`;
+      report.viewUrl = `/api/reports/view/${report.filename}`;
     }
     res.json({ success: true, report });
   } catch (err) {
@@ -80,23 +94,71 @@ router.post('/generate', requireAuth, async (req, res) => {
     if (!access.allowed) return res.status(access.status).json({ error: access.error });
 
     let report;
-    if (format === 'excel' || format === 'xlsx') {
+    const isExcel = (format === 'excel' || format === 'xlsx');
+    if (isExcel) {
       report = await generateExcelReport(auditId);
     } else {
       report = await generatePDFReport(auditId);
     }
 
     if (report && report.filename) {
-      report.url = `/api/reports/download/${report.filename}`;
+      const isAdmin = req.user.role === 'admin';
+      const downloadAllowed = isExcel || isAdmin;
+      report.downloadAllowed = downloadAllowed;
+      report.url = downloadAllowed ? `/api/reports/download/${report.filename}` : null;
+      report.viewUrl = `/api/reports/view/${report.filename}`;
     }
-    res.json({ success: true, report, url: report?.url });
+    res.json({ success: true, report, url: report?.url, viewUrl: report?.viewUrl });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// GET /api/reports/download/:filename - Secure report download (Requires authentication & ownership)
+// GET /api/reports/download/:filename - Secure report download (Admins only for PDF, owners for non-PDF)
 router.get('/download/:filename', requireAuth, (req, res) => {
+  try {
+    const filename = path.basename(req.params.filename);
+    const isPdf = filename.toLowerCase().endsWith('.pdf');
+
+    // Strict role-based protection: PDF downloads are restricted to administrators only
+    if (isPdf && req.user.role !== 'admin') {
+      console.warn(`[SECURITY] Unauthorized PDF download attempt blocked for user: ${req.user.id} (role: ${req.user.role}) for file: ${filename}`);
+      return res.status(403).json({
+        error: 'Access denied: PDF report download is available to administrators only.'
+      });
+    }
+
+    const localPath = path.join(__dirname, '..', 'storage', 'reports', filename);
+    const tmpPath = path.join('/tmp', 'storage', 'reports', filename);
+    const filePath = fs.existsSync(tmpPath) ? tmpPath : localPath;
+
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'Report file not found' });
+    }
+
+    // Verify report ownership for non-admin downloads (e.g. Excel)
+    if (req.user.role !== 'admin') {
+      const db = getDB();
+      const report = db.prepare('SELECT audit_id FROM audit_reports WHERE file_path LIKE ?').get(`%${filename}`);
+      if (!report || !report.audit_id) {
+        console.warn(`[SECURITY] Download denied: file ${filename} not associated with valid report for user: ${req.user.id}`);
+        return res.status(403).json({ error: 'Access denied: You do not have permission to download this report.' });
+      }
+      const audit = db.prepare('SELECT user_id FROM audits WHERE id = ?').get(report.audit_id);
+      if (!audit || (audit.user_id && audit.user_id !== req.user.id)) {
+        console.warn(`[SECURITY] Tenant violation: user ${req.user.id} attempted to download report ${filename} owned by ${audit?.user_id}`);
+        return res.status(403).json({ error: 'Access denied: You do not have permission to download this report.' });
+      }
+    }
+
+    res.download(filePath, filename);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/reports/view/:filename - Secure in-app report viewer stream (Requires authentication & ownership)
+router.get('/view/:filename', requireAuth, (req, res) => {
   try {
     const filename = path.basename(req.params.filename);
     const localPath = path.join(__dirname, '..', 'storage', 'reports', filename);
@@ -107,19 +169,28 @@ router.get('/download/:filename', requireAuth, (req, res) => {
       return res.status(404).json({ error: 'Report file not found' });
     }
 
-    // Verify report ownership
+    // Verify report ownership (unless admin)
     if (req.user.role !== 'admin') {
       const db = getDB();
       const report = db.prepare('SELECT audit_id FROM audit_reports WHERE file_path LIKE ?').get(`%${filename}`);
-      if (report && report.audit_id) {
-        const audit = db.prepare('SELECT user_id FROM audits WHERE id = ?').get(report.audit_id);
-        if (audit && audit.user_id && audit.user_id !== req.user.id) {
-          return res.status(403).json({ error: 'Access denied: You do not have permission to download this report.' });
-        }
+      if (!report || !report.audit_id) {
+        console.warn(`[SECURITY] View denied: file ${filename} not found in audit_reports for user: ${req.user.id}`);
+        return res.status(403).json({ error: 'Access denied: You do not have permission to view this report.' });
+      }
+      const audit = db.prepare('SELECT user_id FROM audits WHERE id = ?').get(report.audit_id);
+      if (!audit || (audit.user_id && audit.user_id !== req.user.id)) {
+        console.warn(`[SECURITY] Tenant violation: user ${req.user.id} attempted to view report ${filename} owned by ${audit?.user_id}`);
+        return res.status(403).json({ error: 'Access denied: You do not have permission to view this report.' });
       }
     }
 
-    res.download(filePath, filename);
+    res.setHeader('Content-Type', filename.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream');
+    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+    const stream = fs.createReadStream(filePath);
+    stream.pipe(res);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -133,11 +204,18 @@ router.get('/:auditId', requireAuth, (req, res) => {
 
     const db = getDB();
     const reports = db.prepare('SELECT * FROM audit_reports WHERE audit_id = ? ORDER BY generated_at DESC').all(req.params.auditId);
-    // Sanitize URLs to use protected download route
-    const sanitized = reports.map(r => ({
-      ...r,
-      url: r.file_path ? `/api/reports/download/${path.basename(r.file_path)}` : null
-    }));
+    const isAdmin = req.user.role === 'admin';
+    const sanitized = reports.map(r => {
+      const filename = r.file_path ? path.basename(r.file_path) : null;
+      const isPdf = filename && filename.toLowerCase().endsWith('.pdf');
+      const downloadAllowed = !isPdf || isAdmin;
+      return {
+        ...r,
+        downloadAllowed,
+        url: downloadAllowed && filename ? `/api/reports/download/${filename}` : null,
+        viewUrl: filename ? `/api/reports/view/${filename}` : null
+      };
+    });
     res.json({ success: true, reports: sanitized });
   } catch (err) {
     res.status(500).json({ error: err.message });

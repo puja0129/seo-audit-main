@@ -15,7 +15,7 @@ async function testPhase4And5() {
   const loginStart = Date.now();
   const loginRes = await axios.post(`${BASE_URL}/api/auth/login`, {
     usernameOrEmail: 'PUJA',
-    password: 'Puja@2901'
+    password: process.env.ADMIN_PASSWORD || ''
   });
   const adminToken = loginRes.data.token;
   console.log(`[AUTH] Admin signed in successfully in ${Date.now() - loginStart}ms (Token: ${adminToken.slice(0, 10)}...)`);

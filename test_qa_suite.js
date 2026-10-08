@@ -1,3 +1,4 @@
+require('dotenv').config();
 const http = require('http');
 const axios = require('axios');
 const fs = require('fs');
@@ -6,6 +7,7 @@ const { getDB, initDatabase } = require('./database/init');
 const { buildNormalizedAudit, validateAuditConsistency } = require('./services/auditModel');
 
 const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 
 async function runTests() {
   initDatabase();
@@ -33,7 +35,7 @@ async function runTests() {
     const loginRes = await axios.post(`${BASE_URL}/api/auth/login`, {
       usernameOrEmail: 'PUJA',
       username: 'PUJA',
-      password: 'Puja@2901'
+      password: ADMIN_PASSWORD
     }, { validateStatus: () => true });
     console.log('[DEBUG test_qa_suite] login status:', loginRes.status, 'token:', loginRes.data?.token ? 'OK' : 'MISSING', 'data:', loginRes.data);
     adminToken = loginRes.data?.token;
@@ -42,13 +44,13 @@ async function runTests() {
       .join('; ');
     if (!adminToken) {
       const { loginUser } = require('./services/authService');
-      const direct = loginUser({ usernameOrEmail: 'PUJA', password: 'Puja@2901' });
+      const direct = loginUser({ usernameOrEmail: 'PUJA', password: ADMIN_PASSWORD });
       adminToken = direct.token;
     }
   } catch (e) {
     try {
       const { loginUser } = require('./services/authService');
-      const direct = loginUser({ usernameOrEmail: 'PUJA', password: 'Puja@2901' });
+      const direct = loginUser({ usernameOrEmail: 'PUJA', password: ADMIN_PASSWORD });
       adminToken = direct.token;
     } catch {}
   }

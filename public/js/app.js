@@ -961,6 +961,9 @@ async function checkAuthStatus() {
       // Update audit status banner
       updateAuditStatusBanner(data.user.auditStatus, data.deviceStatus);
 
+      // SiteServe: Sync role body class and report controls
+      syncReportRoleUI();
+
       // Route based on role
       const currentActiveView = document.querySelector('.view-section:not([style*="display: none"])')?.id?.replace('view-', '') || '';
       if (data.user.role === 'admin') {
@@ -979,6 +982,7 @@ async function checkAuthStatus() {
       currentUser = null;
       currentAuditId = null;
       currentAuditData = null;
+      syncReportRoleUI();
       showAuthPage('login');
     }
   } catch (e) {
@@ -2021,6 +2025,8 @@ document.addEventListener('DOMContentLoaded', () => {
   loadAudits();
   loadSettings();
   initMobileSidebar();
+  initSiteServeContentProtection();
+  syncReportRoleUI();
 
   const authLoginBtn = document.getElementById('authLoginBtn');
   if (authLoginBtn) {
@@ -5304,12 +5310,61 @@ async function loadChatHistory() {
 
 // ─── 8. Reports & Exports ───────────────────────────────────────────────────
 
+// ─── 8. Reports & Exports (SiteServe Role-Based Protection) ─────────────────
+
+function syncReportRoleUI() {
+  const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
+  if (isAdmin) {
+    document.body.classList.remove('user-role-normal');
+    document.body.classList.add('user-role-admin');
+  } else {
+    document.body.classList.remove('user-role-admin');
+    document.body.classList.add('user-role-normal');
+  }
+
+  // Sync overview bar button
+  const overviewBtn = document.getElementById('overviewPdfBtn');
+  const overviewBtnText = document.getElementById('overviewPdfBtnText');
+  if (overviewBtn && overviewBtnText) {
+    if (isAdmin) {
+      overviewBtnText.textContent = 'PDF';
+      overviewBtn.title = 'Download PDF Report (Administrator)';
+    } else {
+      overviewBtnText.textContent = 'Report';
+      overviewBtn.title = 'View Protected Audit Report';
+    }
+  }
+
+  // Sync reports view if elements are present
+  try { updateReportsView(); } catch {}
+}
+window.syncReportRoleUI = syncReportRoleUI;
+
+function handleOverviewPdfClick() {
+  const auditId = currentAuditId || currentAuditData?.audit?.id;
+  if (!auditId) {
+    showSwalAlert({
+      title: 'No Audit Selected',
+      text: 'Please select or run an SEO audit before viewing report details.',
+      icon: 'warning'
+    });
+    return;
+  }
+  if (currentUser && currentUser.role === 'admin') {
+    generatePDF();
+  } else {
+    openProtectedPdfViewer(auditId);
+  }
+}
+window.handleOverviewPdfClick = handleOverviewPdfClick;
+
 function updateReportsView() {
   const domainEl = document.getElementById('reportsDomainName');
   const badgeEl = document.getElementById('reportsAuditBadge');
   const scoreEl = document.getElementById('reportsOverallScore');
   const pagesEl = document.getElementById('reportsPagesCount');
   const issuesEl = document.getElementById('reportsIssuesCount');
+  const pdfActionContainer = document.getElementById('pdfActionContainer');
 
   const audit = currentAuditData?.audit;
   if (!audit) {
@@ -5329,7 +5384,163 @@ function updateReportsView() {
   if (scoreEl) scoreEl.textContent = (audit.overall_score != null ? audit.overall_score : '--') + '/100';
   if (pagesEl) pagesEl.textContent = audit.pages_analyzed || audit.pages_discovered || 0;
   if (issuesEl) issuesEl.textContent = audit.issues_found != null ? audit.issues_found : (currentAuditData?.issuesCount?.total || 0);
+
+  // Synchronize PDF Action Controls based on Role
+  if (pdfActionContainer) {
+    const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
+    if (isAdmin) {
+      pdfActionContainer.innerHTML = `
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button id="viewPdfBtn" class="btn btn-secondary" style="flex: 1; padding: 0.65rem;" onclick="openProtectedPdfViewer(currentAuditId)">
+            <i class="fa-solid fa-eye"></i> View PDF
+          </button>
+          <button id="genPdfBtn" class="btn btn-primary" style="flex: 1; padding: 0.65rem;" onclick="generatePDF()">
+            <i class="fa-solid fa-download"></i> Download PDF
+          </button>
+        </div>
+      `;
+    } else {
+      pdfActionContainer.innerHTML = `
+        <div>
+          <button id="viewPdfBtn" class="btn btn-primary" style="width: 100%; padding: 0.65rem;" onclick="openProtectedPdfViewer(currentAuditId)">
+            <i class="fa-solid fa-shield-halved"></i> View Protected Report
+          </button>
+          <div class="admin-only-notice" style="margin-top: 0.6rem; font-size: 0.78rem; color: var(--secondary); display: flex; align-items: center; gap: 0.4rem;">
+            <i class="fa-solid fa-lock" style="color: var(--primary);"></i>
+            <span>Report download is available to administrators only.</span>
+          </div>
+        </div>
+      `;
+    }
+  }
 }
+
+async function openProtectedPdfViewer(auditId) {
+  auditId = auditId || currentAuditId || currentAuditData?.audit?.id;
+  if (!auditId) {
+    showSwalAlert({
+      title: 'No Audit Selected',
+      text: 'Please select or run an SEO audit before viewing the report.',
+      icon: 'warning'
+    });
+    return;
+  }
+  if (!authToken) {
+    showSwalToast('Please sign in to view protected audit reports.', 'info');
+    openAuthModal('login', () => openProtectedPdfViewer(auditId));
+    return;
+  }
+
+  const modal = document.getElementById('protectedReportViewerModal');
+  const titleEl = document.getElementById('protectedViewerTitle');
+  const subtitleEl = document.getElementById('protectedViewerSubtitle');
+  const roleBadge = document.getElementById('protectedViewerRoleBadge');
+  const adminDlBtn = document.getElementById('viewerAdminDownloadBtn');
+  const adminPrintBtn = document.getElementById('viewerAdminPrintBtn');
+  const watermarkEl = document.getElementById('protectedReportWatermark');
+  const frame = document.getElementById('protectedPdfFrame');
+
+  const domain = currentAuditData?.audit?.domain || currentAuditData?.audit?.url || 'Target';
+  if (titleEl) titleEl.textContent = `SiteServe Protected Report — ${domain}`;
+  if (subtitleEl) subtitleEl.textContent = `Generated: ${new Date().toLocaleDateString()} • In-App Protected Inspection`;
+
+  const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
+  if (isAdmin) {
+    if (roleBadge) {
+      roleBadge.textContent = 'Administrator (Full Access)';
+      roleBadge.className = 'pill badge-low';
+    }
+    if (adminDlBtn) adminDlBtn.style.display = 'inline-flex';
+    if (adminPrintBtn) adminPrintBtn.style.display = 'inline-flex';
+    if (watermarkEl) watermarkEl.style.display = 'none';
+  } else {
+    if (roleBadge) {
+      roleBadge.textContent = 'Protected View (Read-Only)';
+      roleBadge.className = 'pill badge-info';
+    }
+    if (adminDlBtn) adminDlBtn.style.display = 'none';
+    if (adminPrintBtn) adminPrintBtn.style.display = 'none';
+    if (watermarkEl) {
+      watermarkEl.style.display = 'block';
+      const safeUser = (currentUser?.username || currentUser?.email || 'User').split('@')[0];
+      const today = new Date().toISOString().split('T')[0];
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="220"><text x="20" y="110" fill="rgba(248,250,252,0.18)" font-size="13" font-weight="700" font-family="sans-serif" transform="rotate(-25 170 110)">SiteServe • ${safeUser} • ${today}</text></svg>`;
+      watermarkEl.style.backgroundImage = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+    }
+  }
+
+  if (modal) modal.style.display = 'flex';
+  showSwalToast('Loading protected report viewer...', 'info');
+
+  try {
+    const res = await fetch(`/api/reports/pdf/${auditId}`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    const data = await res.json();
+    if (data.success && data.report) {
+      const viewStreamUrl = data.report.viewUrl || `/api/reports/view/${encodeURIComponent(data.report.filename)}`;
+      if (frame) {
+        frame.src = `${viewStreamUrl}?token=${encodeURIComponent(authToken)}#toolbar=0&navpanes=0&scrollbar=1`;
+      }
+    } else {
+      showSwalAlert({
+        title: 'Viewer Notice',
+        text: data.error || 'Could not load PDF representation. Displaying interactive web report view instead.',
+        icon: 'info'
+      });
+      navigate('audit-overview');
+      closeProtectedPdfViewer();
+    }
+  } catch (err) {
+    showSwalAlert({
+      title: 'Viewer Error',
+      text: 'Failed to stream protected report: ' + err.message,
+      icon: 'error'
+    });
+    closeProtectedPdfViewer();
+  }
+}
+
+function closeProtectedPdfViewer() {
+  const modal = document.getElementById('protectedReportViewerModal');
+  const frame = document.getElementById('protectedPdfFrame');
+  const shield = document.getElementById('protectedScreenShield');
+  if (modal) modal.style.display = 'none';
+  if (frame) frame.src = 'about:blank';
+  if (shield) shield.style.display = 'none';
+}
+
+function adminDownloadFromViewer() {
+  if (!currentUser || currentUser.role !== 'admin') {
+    showSwalToast('Download is reserved for administrators.', 'warning');
+    return;
+  }
+  generatePDF();
+}
+
+function adminPrintFromViewer() {
+  if (!currentUser || currentUser.role !== 'admin') {
+    showSwalToast('Printing is reserved for administrators.', 'warning');
+    return;
+  }
+  const frame = document.getElementById('protectedPdfFrame');
+  try {
+    if (frame && frame.contentWindow) {
+      frame.contentWindow.print();
+    } else {
+      window.print();
+    }
+  } catch {
+    window.print();
+  }
+}
+
+window.openProtectedPdfViewer = openProtectedPdfViewer;
+window.closeProtectedPdfViewer = closeProtectedPdfViewer;
+window.adminDownloadFromViewer = adminDownloadFromViewer;
+window.adminPrintFromViewer = adminPrintFromViewer;
 
 async function generatePDF() {
   const auditId = currentAuditId || currentAuditData?.audit?.id;
@@ -5343,15 +5554,21 @@ async function generatePDF() {
   }
   if (!authToken) {
     showSwalToast('Please sign in or register to generate PDF reports.', 'info');
-    const notice = document.getElementById('authNoticeBanner');
-    if (notice) {
-      notice.style.display = 'block';
-      const text = document.getElementById('authNoticeText');
-      if (text) text.textContent = 'Please sign in or create an account to generate enterprise PDF audit reports.';
-    }
     openAuthModal('login', () => generatePDF());
     return;
   }
+
+  // Normal users cannot download PDF reports — redirect to protected viewer
+  if (currentUser && currentUser.role !== 'admin') {
+    showSwalAlert({
+      title: 'Administrator Feature',
+      text: 'Report download is available to administrators only. You can view the report in the protected viewer.',
+      icon: 'info'
+    });
+    openProtectedPdfViewer(auditId);
+    return;
+  }
+
   const btn = document.getElementById('genPdfBtn');
   const statusEl = document.getElementById('pdfDownloadStatus');
   const orig = btn ? btn.innerHTML : '';
@@ -5363,10 +5580,11 @@ async function generatePDF() {
     showSwalToast('Generating multi-page enterprise PDF report...', 'info');
     const res = await fetch(`/api/reports/pdf/${auditId}`, {
       method: 'POST',
-      headers: getAuthHeaders()
+      headers: getAuthHeaders(),
+      credentials: 'include'
     });
     const data = await res.json();
-    if (data.success && data.report) {
+    if (data.success && data.report && data.report.url) {
       const downloadUrl = `${data.report.url}?token=${encodeURIComponent(authToken)}`;
       window.open(downloadUrl, '_blank');
       const sizeKb = Math.round((data.report.size || 0) / 1024);
@@ -5410,6 +5628,99 @@ async function generatePDF() {
     }
   }
 }
+
+// ─── SiteServe Content Protection: Copy/Paste & Screenshot Deterrence ───────
+
+function initSiteServeContentProtection() {
+  const isProtectedArea = (target) => {
+    if (!target) return false;
+    return Boolean(target.closest && target.closest('#protectedReportViewerModal, #view-reports-export, .protected-report-content'));
+  };
+
+  const isModalOpen = () => {
+    const modal = document.getElementById('protectedReportViewerModal');
+    return Boolean(modal && modal.style.display === 'flex');
+  };
+
+  // 1. Copy / Cut / Paste Interception for Normal Users
+  ['copy', 'cut', 'paste'].forEach(eventType => {
+    document.addEventListener(eventType, (e) => {
+      if (currentUser && currentUser.role === 'admin') return; // Admins exempt
+      if (isProtectedArea(e.target) || isModalOpen()) {
+        e.preventDefault();
+        if (e.clipboardData) e.clipboardData.clearData();
+        showToast('Clipboard operations on protected reports are restricted.', 'warning');
+      }
+    }, true);
+  });
+
+  // 2. Context Menu (Right Click) Interception for Normal Users
+  document.addEventListener('contextmenu', (e) => {
+    if (currentUser && currentUser.role === 'admin') return; // Admins exempt
+    if (isProtectedArea(e.target) || isModalOpen()) {
+      e.preventDefault();
+      showToast('Right-click context menu is restricted on protected reports.', 'info');
+    }
+  }, true);
+
+  // 3. Keyboard Shortcut Protection (Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+P, Ctrl+S, Ctrl+U)
+  document.addEventListener('keydown', (e) => {
+    if (currentUser && currentUser.role === 'admin') return; // Admins exempt
+    const inProtected = isProtectedArea(e.target) || isModalOpen();
+    if (!inProtected) return;
+
+    const isCtrlOrMeta = e.ctrlKey || e.metaKey;
+    const key = (e.key || '').toLowerCase();
+
+    if (key === 'printscreen') {
+      e.preventDefault();
+      const shield = document.getElementById('protectedScreenShield');
+      if (shield) {
+        shield.style.display = 'flex';
+        setTimeout(() => { if (!document.hidden && document.hasFocus()) shield.style.display = 'none'; }, 2000);
+      }
+      showToast('Screen capture on protected reports is restricted.', 'warning');
+      return;
+    }
+
+    if (isCtrlOrMeta && ['c', 'v', 'x', 'a', 'p', 's', 'u'].includes(key)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (key === 'c' || key === 'x') {
+        showToast('Copying protected report content is restricted.', 'warning');
+      } else if (key === 'v') {
+        showToast('Paste action on protected report content is restricted.', 'warning');
+      } else if (key === 'p') {
+        showToast('Printing protected reports is restricted to administrators.', 'warning');
+      } else if (key === 's') {
+        showToast('Saving protected reports is restricted.', 'warning');
+      }
+    }
+  }, true);
+
+  // 4. Screenshot Deterrence: Window Blur & Visibility Shield
+  const updateShieldState = () => {
+    const shield = document.getElementById('protectedScreenShield');
+    if (!shield) return;
+    if (isModalOpen() && (!currentUser || currentUser.role !== 'admin')) {
+      if (document.hidden || !document.hasFocus()) {
+        shield.style.display = 'flex';
+      } else {
+        shield.style.display = 'none';
+      }
+    } else {
+      shield.style.display = 'none';
+    }
+  };
+
+  window.addEventListener('blur', updateShieldState);
+  window.addEventListener('focus', () => {
+    const shield = document.getElementById('protectedScreenShield');
+    if (shield) shield.style.display = 'none';
+  });
+  document.addEventListener('visibilitychange', updateShieldState);
+}
+window.initSiteServeContentProtection = initSiteServeContentProtection;
 
 async function generateExcel() {
   const auditId = currentAuditId || currentAuditData?.audit?.id;
@@ -5539,7 +5850,7 @@ const AI_PROVIDER_CONFIGS = {
   },
   gemini: {
     name: 'Google Gemini',
-    defaultModel: 'gemini-1.5-flash',
+    defaultModel: 'gemini-flash-latest',
     baseUrl: 'https://generativelanguage.googleapis.com',
     keyPlaceholder: '••••••••••••••••'
   }
@@ -7259,14 +7570,40 @@ async function handleSaveProviderSettings(e) {
 async function loadAutomationView() {
   const grid = document.getElementById('automationWorkflowsGrid');
   const countBadge = document.getElementById('automationExecCountBadge');
+  const n8nBadge = document.getElementById('n8nConnectionBadge');
+  const n8nPills = document.getElementById('n8nWorkflowsPills');
+  const n8nClientInfo = document.getElementById('n8nClientInfo');
+  const n8nClientMode = document.getElementById('n8nClientMode');
 
   if (grid) grid.innerHTML = '<div style="grid-column: span 2; text-align: center; color: var(--secondary); padding: 2rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading automation workflows...</div>';
 
   try {
-    const [wfRes, execRes] = await Promise.all([
-      fetch('/api/automation/workflows', { headers: getAuthHeaders(), credentials: 'include' }).then(r => r.json()),
-      fetch('/api/automation/executions', { headers: getAuthHeaders(), credentials: 'include' }).then(r => r.json())
+    const [wfRes, execRes, n8nRes] = await Promise.all([
+      fetch('/api/automation/workflows', { headers: getAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({})),
+      fetch('/api/automation/executions', { headers: getAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({})),
+      fetch('/api/automation/n8n/status', { headers: getAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({}))
     ]);
+
+    // Render n8n status
+    if (n8nBadge && n8nRes) {
+      if (n8nRes.connected) {
+        n8nBadge.innerHTML = '<span class="pill badge-low"><i class="fa-solid fa-circle-check"></i> n8n Connected</span>';
+      } else if (n8nRes.status === 'WEBHOOK_CONFIGURED') {
+        n8nBadge.innerHTML = '<span class="pill badge-info"><i class="fa-solid fa-bolt"></i> n8n Webhook Ready</span>';
+      } else {
+        n8nBadge.innerHTML = '<span class="pill badge-secondary"><i class="fa-solid fa-file-code"></i> Antigravity Atom File Mode</span>';
+      }
+      if (n8nClientInfo && n8nRes.client) n8nClientInfo.textContent = n8nRes.client;
+      if (n8nClientMode && n8nRes.mode) n8nClientMode.textContent = n8nRes.mode;
+
+      if (n8nPills && Array.isArray(n8nRes.workflows)) {
+        n8nPills.innerHTML = n8nRes.workflows.map(w => `
+          <span class="pill ${w.active ? 'badge-low' : 'badge-secondary'}" style="font-size: 0.74rem; display: inline-flex; align-items: center; gap: 0.35rem;" title="${escapeHtml(w.filename)}">
+            <i class="fa-solid ${w.active ? 'fa-play' : 'fa-pause'}"></i> ${escapeHtml(w.name)} (${w.nodeCount} nodes)
+          </span>
+        `).join('');
+      }
+    }
 
     if (wfRes.success && wfRes.workflows) {
       renderAutomationWorkflows(wfRes.workflows);

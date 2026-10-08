@@ -3,7 +3,7 @@ const axios = require('axios');
   try {
     const loginRes = await axios.post('http://127.0.0.1:3000/api/auth/login', {
       usernameOrEmail: 'PUJA',
-      password: 'Puja@2901'
+      password: process.env.ADMIN_PASSWORD || ''
     }, { timeout: 5000 });
     const token = loginRes.data.token;
     console.log('Token acquired');

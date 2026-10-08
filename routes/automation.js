@@ -18,9 +18,53 @@ const express = require('express');
 const router = express.Router();
 const { requireAuth } = require('../services/authService');
 const automationEngine = require('../services/automationEngine');
+const n8nService = require('../services/n8nService');
 
-// All automation endpoints require authentication
+// ─── n8n Public & Webhook Endpoints ──────────────────────────────────────────
+
+// GET /api/automation/n8n/status - Health status of n8n connection & discovered workflows
+router.get('/n8n/status', async (req, res) => {
+  try {
+    const status = await n8nService.getStatus();
+    res.json({ success: true, ...status });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/automation/n8n/webhook - Inbound webhook handler from n8n into Vortex Aziel
+// Authenticated via X-Vortex-Secret or Authorization: Bearer <secret>
+router.post('/n8n/webhook', async (req, res) => {
+  try {
+    const result = await n8nService.handleInboundWebhook(req);
+    res.json(result);
+  } catch (err) {
+    const statusCode = err.status || 500;
+    res.status(statusCode).json({ success: false, error: err.message });
+  }
+});
+
+// All standard automation CRUD endpoints require user session authentication
 router.use(requireAuth);
+
+// POST /api/automation/n8n/dispatch - Outbound manual trigger to n8n (Authenticated)
+router.post('/n8n/dispatch', async (req, res) => {
+  try {
+    const { eventType, data } = req.body;
+    if (!eventType) return res.status(400).json({ error: 'eventType is required' });
+
+    const result = await n8nService.dispatchToN8n(eventType, {
+      ...data,
+      userId: req.user.id
+    }, {
+      userId: req.user.id
+    });
+
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
 
 // GET /api/automation/workflows - List workflows
 router.get('/workflows', (req, res) => {

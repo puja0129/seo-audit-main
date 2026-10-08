@@ -1,0 +1,157 @@
+{
+  "name": "Vortex Aziel — LinkedIn Official Lead Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "node-trigger-linkedin",
+      "name": "Scheduled LinkedIn Sync",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $env.LINKEDIN_ACCESS_TOKEN }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "id": "node-check-linkedin-oauth",
+      "name": "Verify Official LinkedIn OAuth Access Token",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            { "name": "status", "value": "NOT_CONNECTED" },
+            { "name": "message", "value": "Official LinkedIn OAuth credentials not configured. Browser scraping and cookie theft are strictly prohibited." }
+          ]
+        }
+      },
+      "id": "node-linkedin-not-connected",
+      "name": "Enforce Honest NOT_CONNECTED",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [680, 420]
+    },
+    {
+      "parameters": {
+        "url": "https://api.linkedin.com/v2/leadFormResponses",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "headers": {
+            "Authorization": "={{ 'Bearer ' + $env.LINKEDIN_ACCESS_TOKEN }}",
+            "X-Restli-Protocol-Version": "2.0.0"
+          }
+        }
+      },
+      "id": "node-fetch-linkedin-api",
+      "name": "Fetch Official LinkedIn Lead Forms API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [680, 200]
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "={{ $env.APP_URL || 'http://localhost:3000' }}/api/automation/n8n/webhook",
+        "options": {
+          "headers": {
+            "Content-Type": "application/json",
+            "X-Vortex-Secret": "={{ $env.N8N_WEBHOOK_SECRET  }}"
+          }
+        },
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "action", "value": "workflow_callback" },
+            { "name": "data", "value": "={{ { provider: 'linkedin_official', status: $json.status || 'synced', leadsCount: $json.elements ? $json.elements.length : 0 } }}" }
+          ]
+        }
+      },
+      "id": "node-callback-linkedin",
+      "name": "Sync LinkedIn Leads to Vortex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [900, 240]
+    }
+  ],
+  "connections": {
+    "Scheduled LinkedIn Sync": {
+      "main": [
+        [
+          {
+            "node": "Verify Official LinkedIn OAuth Access Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Official LinkedIn OAuth Access Token": {
+      "main": [
+        [
+          {
+            "node": "Fetch Official LinkedIn Lead Forms API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enforce Honest NOT_CONNECTED",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Official LinkedIn Lead Forms API": {
+      "main": [
+        [
+          {
+            "node": "Sync LinkedIn Leads to Vortex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enforce Honest NOT_CONNECTED": {
+      "main": [
+        [
+          {
+            "node": "Sync LinkedIn Leads to Vortex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "vortex-aziel-antigravity"
+  }
+}

@@ -1,3 +1,4 @@
+require('dotenv').config();
 const { spawn } = require('child_process');
 const http = require('http');
 const path = require('path');
@@ -108,7 +109,9 @@ async function main() {
     path.join(__dirname, '..', 'test_traffic_analytics.js'),
     path.join(__dirname, 'test_global_footer.js'),
     path.join(__dirname, '..', 'test_phase_L_growth.js'),
-    path.join(__dirname, '..', 'test_phase_O_automation.js')
+    path.join(__dirname, '..', 'test_phase_O_automation.js'),
+    path.join(__dirname, '..', 'test_n8n_integration.js'),
+    path.join(__dirname, '..', 'test_report_access_protection.js')
   ];
 
   let failedSuites = 0;

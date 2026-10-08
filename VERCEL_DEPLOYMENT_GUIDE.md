@@ -105,7 +105,7 @@ Open your browser and navigate to: **`http://localhost:3000`**
 
 | Role | Username | Email | Phone | Password |
 | :--- | :--- | :--- | :--- | :--- |
-| **Administrator** | `PUJA` | `lakumpooja808@gmail.com` | `8758632908` | `Puja@2901` |
+| **Administrator** | `PUJA` | `[CONFIGURED_IN_ENV]` | `[CONFIGURED_IN_ENV]` | `[REDACTED_SET_IN_ENV]` |
 
 > [!TIP]
 > You can also register a new standard user account from the login/register modal on the homepage. Standard users receive a free audit credit!
@@ -155,9 +155,9 @@ Expand the **"Environment Variables"** dropdown to add any custom settings:
 | Variable Name | Description | Example / Recommended Value |
 | :--- | :--- | :--- |
 | `NODE_ENV` | Environment mode | `production` |
-| `JWT_SECRET` | Secret key for auth tokens | Any secure random string (e.g., `seo_super_secret_key_2026!`) |
-| `ADMIN_EMAIL` | Dedicated administrator email | `lakumpooja808@gmail.com` |
-| `ADMIN_PASSWORD` | Dedicated administrator password | `Puja@2901` |
+| `JWT_SECRET` | Secret key for auth tokens | Secure random string (e.g. 32-byte hex) |
+| `ADMIN_EMAIL` | Dedicated administrator email | `[REDACTED]` |
+| `ADMIN_PASSWORD` | Dedicated administrator password | `[REDACTED]` |
 | `OPENAI_API_KEY` | *(Optional)* OpenAI API key for AI audit insights | `sk-...` |
 
 ### Step 5: Click Deploy
@@ -221,10 +221,10 @@ JWT_SECRET=your_super_secret_jwt_key_here
 COOKIE_SECRET=your_cookie_signing_secret
 
 # Dedicated Admin Account
-ADMIN_EMAIL=lakumpooja808@gmail.com
-ADMIN_PASSWORD=Puja@2901
+ADMIN_EMAIL=[REDACTED]
+ADMIN_PASSWORD=[REDACTED]
 ADMIN_USERNAME=PUJA
-ADMIN_PHONE=8758632908
+ADMIN_PHONE=[REDACTED]
 
 # AI Search & Insights (Optional)
 OPENAI_API_KEY=

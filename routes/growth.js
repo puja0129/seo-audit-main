@@ -28,6 +28,22 @@ router.post('/leads', requireAuth, (req, res) => {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(leadId, req.user.id, name, company, website, source, lead_score || 0, opportunity_value || 0.0, status || 'New', notes || '', next_action || '');
     
+    // Dispatch to n8n pipeline with tenant isolation
+    try {
+      const n8nService = require('../services/n8nService');
+      n8nService.dispatchToN8n('lead_created', {
+        leadId,
+        userId: req.user.id,
+        name,
+        company,
+        website,
+        source: source || 'vortex_platform',
+        leadScore: lead_score || 0,
+        opportunityValue: opportunity_value || 0.0,
+        status: status || 'New'
+      }, { userId: req.user.id }).catch(() => {});
+    } catch {}
+
     res.json({ success: true, lead_id: leadId });
   } catch (err) {
     res.status(500).json({ error: err.message });

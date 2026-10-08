@@ -30,10 +30,10 @@
 ### Environment Variables Present in `.env`
 * `PORT=3000` (Overridden in active daemon to `3005`)
 * `NODE_ENV=development`
-* `ADMIN_EMAIL=lakumpooja808@gmail.com`
+* `ADMIN_EMAIL=[REDACTED]`
 * `ADMIN_USERNAME=PUJA`
 * `ADMIN_PASSWORD=[MASKED - Set]`
-* `ADMIN_PHONE=8758632908`
+* `ADMIN_PHONE=[REDACTED]`
 * `ALLOW_LOCAL_CRAWL=1`
 
 ### Provider API Keys Status in `.env`

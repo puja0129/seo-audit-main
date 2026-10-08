@@ -1,3 +1,4 @@
+require('dotenv').config();
 const http = require('http');
 const axios = require('axios');
 const { getDB, initDatabase } = require('./database/init');
@@ -12,7 +13,8 @@ const {
   resetUserDevice
 } = require('./services/authService');
 
-const BASE_URL = 'http://localhost:3000';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 
 async function runAuthDeviceAuditTests() {
   console.log('====================================================');
@@ -314,7 +316,7 @@ async function runAuthDeviceAuditTests() {
   try {
     const adminLoginRes = await axios.post(`${BASE_URL}/api/auth/login`, {
       usernameOrEmail: 'PUJA',
-      password: 'Puja@2901'
+      password: ADMIN_PASSWORD
     }, { validateStatus: () => true });
 
     if (adminLoginRes.data && adminLoginRes.data.token) {

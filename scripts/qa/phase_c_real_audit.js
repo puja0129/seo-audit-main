@@ -9,7 +9,7 @@ async function runPhaseCAudit() {
     console.log('Authenticating as admin...');
     const authRes = await axios.post('http://localhost:3000/api/auth/login', {
       usernameOrEmail: 'lakumpooja808@gmail.com',
-      password: 'Puja@2901'
+      password: process.env.ADMIN_PASSWORD || ''
     });
     
     // Check if token exists or if it's set in cookies

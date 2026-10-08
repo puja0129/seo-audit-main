@@ -1,0 +1,152 @@
+{
+  "name": "Vortex Aziel — Google Business Profile Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 7
+            }
+          ]
+        }
+      },
+      "id": "node-trigger-gbp-schedule",
+      "name": "Weekly GBP Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $env.GOOGLE_BUSINESS_PROFILE_API_KEY }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "id": "node-check-gbp-credentials",
+      "name": "Check Legitimate Google API Credentials",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            { "name": "status", "value": "NOT_CONFIGURED" },
+            { "name": "message", "value": "Google Business Profile API credentials not configured. Web scraping prohibited." }
+          ]
+        }
+      },
+      "id": "node-gbp-not-configured",
+      "name": "Enforce Honest Unconfigured Status",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [680, 420]
+    },
+    {
+      "parameters": {
+        "url": "https://mybusinessaccountmanagement.googleapis.com/v1/accounts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "node-fetch-gbp-api",
+      "name": "Fetch Legitimate Google Business Profile API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [680, 200]
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "={{ $env.APP_URL || 'http://localhost:3000' }}/api/automation/n8n/webhook",
+        "options": {
+          "headers": {
+            "Content-Type": "application/json",
+            "X-Vortex-Secret": "={{ $env.N8N_WEBHOOK_SECRET  }}"
+          }
+        },
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "action", "value": "workflow_callback" },
+            { "name": "data", "value": "={{ { provider: 'google_business_profile', status: $json.status || 'success', syncedAt: $now } }}" }
+          ]
+        }
+      },
+      "id": "node-callback-gbp",
+      "name": "Sync GBP Data to Vortex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [900, 240]
+    }
+  ],
+  "connections": {
+    "Weekly GBP Schedule": {
+      "main": [
+        [
+          {
+            "node": "Check Legitimate Google API Credentials",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Legitimate Google API Credentials": {
+      "main": [
+        [
+          {
+            "node": "Fetch Legitimate Google Business Profile API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enforce Honest Unconfigured Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Legitimate Google Business Profile API": {
+      "main": [
+        [
+          {
+            "node": "Sync GBP Data to Vortex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enforce Honest Unconfigured Status": {
+      "main": [
+        [
+          {
+            "node": "Sync GBP Data to Vortex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "vortex-aziel-antigravity"
+  }
+}
