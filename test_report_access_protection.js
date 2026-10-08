@@ -10,7 +10,7 @@ const { generatePDFReport } = require('./services/reportService');
 
 async function runTestSuite() {
   console.log('======================================================================');
-  console.log('  SITESERVE: ADMIN-ONLY PDF DOWNLOAD + COPY/PASTE + SCREENSHOT TEST  ');
+  console.log('  SITEVERVE: ADMIN-ONLY PDF DOWNLOAD + COPY/PASTE + SCREENSHOT TEST  ');
   console.log('======================================================================\n');
 
   initDatabase();
@@ -297,7 +297,7 @@ async function runTestSuite() {
     );
     const hasDynamicWatermark = (
       /protectedReportWatermark/i.test(appJsContent) &&
-      /SiteServe\s*•/i.test(appJsContent)
+      /SiteVerve\s*•/i.test(appJsContent)
     );
     record('TEST_K', 'Normal User Screenshot Deterrence (Window Blur Shield + Dynamic Watermark)',
       hasScreenShield && hasDynamicWatermark,

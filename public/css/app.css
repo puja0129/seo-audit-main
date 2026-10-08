@@ -5456,7 +5456,7 @@ global-footer {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   SITESERVE: PROTECTED REPORT ACCESS, COPY/PASTE & SCREENSHOT PROTECTION
+   SITEVERVE: PROTECTED REPORT ACCESS, COPY/PASTE & SCREENSHOT PROTECTION
    ═══════════════════════════════════════════════════════════════════════════ */
 
 #protectedReportViewerModal {
@@ -5503,7 +5503,7 @@ body.user-role-admin #view-reports-export .card {
   }
 
   body.user-role-normal::after {
-    content: "SiteServe — Protected Report Content Cannot Be Printed. Administrator Access Required.";
+    content: "SiteVerve — Protected Report Content Cannot Be Printed. Administrator Access Required.";
     display: block !important;
     font-size: 1.5rem;
     font-weight: 700;

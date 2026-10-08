@@ -1,5 +1,5 @@
 /**
- * SEO Audit Platform & AI Intelligence Layer — Client Application Logic
+ * SiteVerve — AI SEO Audit Platform — Client Application Logic
  * Fixed: real crawl polling, toast system, skeleton loaders, all health tabs,
  *        chat typing indicator, max_depth pass-through, empty states.
  */
@@ -15,10 +15,10 @@ let allPagesCache = [];
 let allIssuesCache = [];
 let activeAuditMode = 'live';
 
-// ─── Reusable Global Footer Component (Vortex Aziel) ─────────────────────────
+// ─── Reusable Global Footer Component (SiteVerve) ────────────────────────────
 const Footer = {
   getBrandName() {
-    return 'Vortex Aziel';
+    return 'SiteVerve';
   },
 
   getCurrentYear() {
@@ -867,7 +867,7 @@ async function handleAuthPageRegister(event) {
     await checkAuthStatus();
     showSwalAlert({
       title: 'Account Created Successfully!',
-      html: `Welcome to <strong>SEO Audit AI</strong>, <strong>${escapeHtml(data.user.fullName || data.user.username)}</strong>!<br><br>Your account includes <strong>1 Free Comprehensive SEO Audit</strong> with AI Strategy & PDF Report.`,
+      html: `Welcome to <strong>SiteVerve</strong>, <strong>${escapeHtml(data.user.fullName || data.user.username)}</strong>!<br><br>Your account includes <strong>1 Free Comprehensive SEO Audit</strong> with AI Strategy & PDF Report.`,
       icon: 'success',
       confirmButtonText: 'Enter Dashboard'
     });
@@ -961,7 +961,7 @@ async function checkAuthStatus() {
       // Update audit status banner
       updateAuditStatusBanner(data.user.auditStatus, data.deviceStatus);
 
-      // SiteServe: Sync role body class and report controls
+      // SiteVerve: Sync role body class and report controls
       syncReportRoleUI();
 
       // Route based on role
@@ -1241,7 +1241,7 @@ async function handleRegisterSubmit(e) {
       await loadAudits();
       showSwalAlert({
         title: 'Account Created Successfully!',
-        html: `Welcome to <strong>SEO Audit AI</strong>, <strong>${escapeHtml(data.user.fullName || data.user.username)}</strong>!<br><br>Your account is ready with <strong>1 Free Comprehensive SEO Audit</strong> with AI Strategy & PDF Report.`,
+        html: `Welcome to <strong>SiteVerve</strong>, <strong>${escapeHtml(data.user.fullName || data.user.username)}</strong>!<br><br>Your account is ready with <strong>1 Free Comprehensive SEO Audit</strong> with AI Strategy & PDF Report.`,
         icon: 'success',
         confirmButtonText: 'Let\'s Start Auditing'
       });
@@ -2025,7 +2025,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadAudits();
   loadSettings();
   initMobileSidebar();
-  initSiteServeContentProtection();
+  initSiteVerveContentProtection();
   syncReportRoleUI();
 
   const authLoginBtn = document.getElementById('authLoginBtn');
@@ -5310,7 +5310,7 @@ async function loadChatHistory() {
 
 // ─── 8. Reports & Exports ───────────────────────────────────────────────────
 
-// ─── 8. Reports & Exports (SiteServe Role-Based Protection) ─────────────────
+// ─── 8. Reports & Exports (SiteVerve Role-Based Protection) ─────────────────
 
 function syncReportRoleUI() {
   const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
@@ -5441,7 +5441,7 @@ async function openProtectedPdfViewer(auditId) {
   const frame = document.getElementById('protectedPdfFrame');
 
   const domain = currentAuditData?.audit?.domain || currentAuditData?.audit?.url || 'Target';
-  if (titleEl) titleEl.textContent = `SiteServe Protected Report — ${domain}`;
+  if (titleEl) titleEl.textContent = `SiteVerve Protected Report — ${domain}`;
   if (subtitleEl) subtitleEl.textContent = `Generated: ${new Date().toLocaleDateString()} • In-App Protected Inspection`;
 
   const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
@@ -5464,7 +5464,7 @@ async function openProtectedPdfViewer(auditId) {
       watermarkEl.style.display = 'block';
       const safeUser = (currentUser?.username || currentUser?.email || 'User').split('@')[0];
       const today = new Date().toISOString().split('T')[0];
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="220"><text x="20" y="110" fill="rgba(248,250,252,0.18)" font-size="13" font-weight="700" font-family="sans-serif" transform="rotate(-25 170 110)">SiteServe • ${safeUser} • ${today}</text></svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="220"><text x="20" y="110" fill="rgba(248,250,252,0.18)" font-size="13" font-weight="700" font-family="sans-serif" transform="rotate(-25 170 110)">SiteVerve • ${safeUser} • ${today}</text></svg>`;
       watermarkEl.style.backgroundImage = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
     }
   }
@@ -5629,9 +5629,9 @@ async function generatePDF() {
   }
 }
 
-// ─── SiteServe Content Protection: Copy/Paste & Screenshot Deterrence ───────
+// ─── SiteVerve Content Protection: Copy/Paste & Screenshot Deterrence ───────
 
-function initSiteServeContentProtection() {
+function initSiteVerveContentProtection() {
   const isProtectedArea = (target) => {
     if (!target) return false;
     return Boolean(target.closest && target.closest('#protectedReportViewerModal, #view-reports-export, .protected-report-content'));
@@ -5720,7 +5720,8 @@ function initSiteServeContentProtection() {
   });
   document.addEventListener('visibilitychange', updateShieldState);
 }
-window.initSiteServeContentProtection = initSiteServeContentProtection;
+window.initSiteVerveContentProtection = initSiteVerveContentProtection;
+window.initSiteServeContentProtection = initSiteVerveContentProtection;
 
 async function generateExcel() {
   const auditId = currentAuditId || currentAuditData?.audit?.id;
