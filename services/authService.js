@@ -188,6 +188,14 @@ function loginUser({ usernameOrEmail, password }) {
 
   const isValid = verifyPassword(password, user.password_hash, user.salt);
   if (!isValid) {
+    try {
+      const { logSecurityEvent } = require('./securityLogger');
+      logSecurityEvent({
+        event: 'AUTH_LOGIN_FAILED',
+        details: { identifier: normalized },
+        severity: 'WARN'
+      });
+    } catch {}
     throw new Error('Invalid credentials. Please check your username/email and password');
   }
 
@@ -208,6 +216,15 @@ function loginUser({ usernameOrEmail, password }) {
 
   // Update last_login_at
   db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(now, user.id);
+
+  try {
+    const { logSecurityEvent } = require('./securityLogger');
+    logSecurityEvent({
+      event: 'AUTH_LOGIN_SUCCESS',
+      userId: user.id,
+      severity: 'INFO'
+    });
+  } catch {}
 
   return { user: toSafeUser(user), token };
 }
@@ -503,6 +520,16 @@ function requireAdmin(req, res, next) {
     });
   }
   if (req.user.role !== 'admin') {
+    try {
+      const { logSecurityEvent } = require('./securityLogger');
+      logSecurityEvent({
+        event: 'ACCESS_DENIED_ADMIN',
+        userId: req.user.id,
+        ip: req.ip,
+        details: { path: req.originalUrl, role: req.user.role },
+        severity: 'HIGH'
+      });
+    } catch {}
     return res.status(403).json({
       success: false,
       error: 'Access denied. Administrator privileges required.'

@@ -258,12 +258,17 @@ async function generatePDFReport(auditId) {
     doc.fillColor(C.white).fontSize(8).font('Helvetica-Bold')
        .text((audit.status || 'Unknown').toUpperCase(), 52, 224, { width: 90, align: 'center' });
 
+    var isScoreUnavailable = (audit.overall_score === null || audit.score_status === 'unavailable');
+    var coverScoreText = isScoreUnavailable ? '--' : String(overallScore);
+    var coverScoreSubText = isScoreUnavailable ? 'N/A' : '/100';
+    var coverScoreColor = isScoreUnavailable ? C.gray : scoreColor(overallScore);
+
     var scx = 455, scy = 205, scr = 60;
     doc.circle(scx, scy, scr).lineWidth(10).strokeColor('#1E3A5F').stroke();
-    doc.fillColor(scoreColor(overallScore)).fontSize(36).font('Helvetica-Bold')
-       .text(String(overallScore), scx - 32, scy - 24, { width: 64, align: 'center' });
-    doc.fillColor(C.grayLight).fontSize(10).font('Helvetica').text('/100', scx - 20, scy + 14, { width: 40, align: 'center' });
-    doc.fillColor(C.sky).fontSize(7.5).font('Helvetica-Bold').text('SEO SCORE', scx - 32, scy + 30, { width: 64, align: 'center' });
+    doc.fillColor(coverScoreColor).fontSize(36).font('Helvetica-Bold')
+       .text(coverScoreText, scx - 32, scy - 24, { width: 64, align: 'center' });
+    doc.fillColor(C.grayLight).fontSize(10).font('Helvetica').text(coverScoreSubText, scx - 20, scy + 14, { width: 40, align: 'center' });
+    doc.fillColor(C.sky).fontSize(7.5).font('Helvetica-Bold').text(isScoreUnavailable ? 'SCORE N/A' : 'SEO SCORE', scx - 32, scy + 30, { width: 64, align: 'center' });
 
     var coverStats = [
       { label: 'Audit Date',       value: auditDate.slice(0, 18) },
@@ -287,12 +292,12 @@ async function generatePDFReport(auditId) {
     });
 
     var coverScores = [
-      { label: 'Technical SEO', score: safeNum(audit.technical_score) },
-      { label: 'On-Page SEO',   score: safeNum(audit.onpage_score) },
-      { label: 'Content',       score: safeNum(audit.content_score) },
-      { label: 'Indexability',  score: safeNum(audit.indexability_score) },
-      { label: 'Links',         score: safeNum(audit.links_score) },
-      { label: 'Images',        score: safeNum(audit.images_score) },
+      { label: 'Technical SEO', score: audit.technical_score != null ? safeNum(audit.technical_score) : null },
+      { label: 'On-Page SEO',   score: audit.onpage_score != null ? safeNum(audit.onpage_score) : null },
+      { label: 'Content',       score: audit.content_score != null ? safeNum(audit.content_score) : null },
+      { label: 'Indexability',  score: audit.indexability_score != null ? safeNum(audit.indexability_score) : null },
+      { label: 'Links',         score: audit.links_score != null ? safeNum(audit.links_score) : null },
+      { label: 'Images',        score: audit.images_score != null ? safeNum(audit.images_score) : null },
     ];
     var bStart = 400;
     doc.fillColor(C.grayLight).fontSize(8).font('Helvetica-Bold').text('SCORE BREAKDOWN', MARGIN, bStart - 14);
@@ -300,9 +305,11 @@ async function generatePDFReport(auditId) {
     coverScores.forEach(function(cs, i) {
       var by = bStart + i * 26;
       doc.fillColor(C.grayLight).fontSize(8.5).font('Helvetica').text(cs.label, MARGIN, by + 1, { width: 100 });
-      progressBar(doc, MARGIN + 108, by, CONT_W - 160, 12, cs.score, scoreColor(cs.score), '#0D2035');
-      doc.fillColor(scoreColor(cs.score)).fontSize(8.5).font('Helvetica-Bold')
-         .text(String(cs.score), MARGIN + 108 + CONT_W - 160 + 6, by);
+      var csColor = cs.score != null ? scoreColor(cs.score) : C.gray;
+      var csText = cs.score != null ? String(cs.score) : '--';
+      progressBar(doc, MARGIN + 108, by, CONT_W - 160, 12, cs.score != null ? cs.score : 0, csColor, '#0D2035');
+      doc.fillColor(csColor).fontSize(8.5).font('Helvetica-Bold')
+         .text(csText, MARGIN + 108 + CONT_W - 160 + 6, by);
     });
 
     doc.rect(0, PAGE_H - 36, PAGE_W, 36).fill('#0D2035');
@@ -323,11 +330,13 @@ async function generatePDFReport(auditId) {
 
     var esbY = doc.y;
     doc.roundedRect(MARGIN, esbY, CONT_W, 68, 8).fill(C.veryLight);
-    doc.rect(MARGIN, esbY, 4, 68).fill(scoreColor(overallScore));
-    doc.fillColor(scoreColor(overallScore)).fontSize(44).font('Helvetica-Bold')
-       .text(String(overallScore), MARGIN + 14, esbY + 6, { width: 72 });
-    doc.fillColor(C.gray).fontSize(13).font('Helvetica').text('/100', MARGIN + 14, esbY + 50);
-    var healthLabel = overallScore >= 90 ? 'EXCELLENT' : overallScore >= 70 ? 'GOOD' : overallScore >= 50 ? 'NEEDS IMPROVEMENT' : 'POOR';
+    doc.rect(MARGIN, esbY, 4, 68).fill(coverScoreColor);
+    doc.fillColor(coverScoreColor).fontSize(44).font('Helvetica-Bold')
+       .text(coverScoreText, MARGIN + 14, esbY + 6, { width: 72 });
+    doc.fillColor(C.gray).fontSize(13).font('Helvetica').text(coverScoreSubText, MARGIN + 14, esbY + 50);
+    var healthLabel = isScoreUnavailable
+      ? 'SCORE UNAVAILABLE'
+      : (overallScore >= 90 ? 'EXCELLENT' : overallScore >= 70 ? 'GOOD' : overallScore >= 50 ? 'NEEDS IMPROVEMENT' : 'POOR');
     doc.fillColor(C.navy).fontSize(13).font('Helvetica-Bold')
        .text('Overall Health: ' + healthLabel, MARGIN + 92, esbY + 12, { width: CONT_W - 108 });
     doc.fillColor(C.gray).fontSize(8.5).font('Helvetica')
@@ -338,12 +347,15 @@ async function generatePDFReport(auditId) {
          MARGIN + 92, esbY + 50, { width: CONT_W - 108 });
     doc.y = esbY + 78;
 
+    var isScoreUnavailable = (audit.overall_score === null || audit.score_status === 'unavailable');
     var execText = (execInsight && (execInsight.summary || execInsight.content)) ||
-      ('The SEO audit analyzed ' + totalPages + ' pages and identified ' + issues.length + ' total issues (' +
-       critI.length + ' critical, ' + highI.length + ' high, ' + medI.length + ' medium, ' + lowI.length + ' low). ' +
-       'Overall SEO health score is ' + overallScore + '/100. ' +
-       (overallScore >= 70 ? 'The website shows solid SEO fundamentals with targeted improvements available.'
-         : 'Significant improvements are needed to increase search engine visibility.'));
+      (isScoreUnavailable
+        ? ('SEO score unavailable — insufficient crawl data. 0 usable HTML pages could be crawled and analyzed because the target server restricted crawler access (HTTP 403/429/bot protection) or disallowed crawling via robots.txt. Review the diagnostic issues below.')
+        : ('The SEO audit analyzed ' + totalPages + ' pages and identified ' + issues.length + ' total issues (' +
+           critI.length + ' critical, ' + highI.length + ' high, ' + medI.length + ' medium, ' + lowI.length + ' low). ' +
+           'Overall SEO health score is ' + overallScore + '/100. ' +
+           (overallScore >= 70 ? 'The website shows solid SEO fundamentals with targeted improvements available.'
+             : 'Significant improvements are needed to increase search engine visibility.')));
 
     doc.fillColor(C.navy).fontSize(10).font('Helvetica-Bold').text('AI Analysis', MARGIN, doc.y);
     doc.moveDown(0.3);
@@ -351,14 +363,14 @@ async function generatePDFReport(auditId) {
     doc.moveDown(0.8);
 
     var kpiList = [
-      { label: 'Overall Score', score: safeNum(audit.overall_score) },
-      { label: 'Technical SEO', score: safeNum(audit.technical_score) },
-      { label: 'On-Page SEO',   score: safeNum(audit.onpage_score) },
-      { label: 'Content',       score: safeNum(audit.content_score) },
-      { label: 'Indexability',  score: safeNum(audit.indexability_score) },
-      { label: 'Links',         score: safeNum(audit.links_score) },
-      { label: 'Images',        score: safeNum(audit.images_score) },
-      { label: 'Schema',        score: safeNum(audit.schema_score) },
+      { label: 'Overall Score', score: audit.overall_score != null ? safeNum(audit.overall_score) : null },
+      { label: 'Technical SEO', score: audit.technical_score != null ? safeNum(audit.technical_score) : null },
+      { label: 'On-Page SEO',   score: audit.onpage_score != null ? safeNum(audit.onpage_score) : null },
+      { label: 'Content',       score: audit.content_score != null ? safeNum(audit.content_score) : null },
+      { label: 'Indexability',  score: audit.indexability_score != null ? safeNum(audit.indexability_score) : null },
+      { label: 'Links',         score: audit.links_score != null ? safeNum(audit.links_score) : null },
+      { label: 'Images',        score: audit.images_score != null ? safeNum(audit.images_score) : null },
+      { label: 'Schema',        score: audit.schema_score != null ? safeNum(audit.schema_score) : null },
     ];
     doc.fillColor(C.navy).fontSize(10).font('Helvetica-Bold').text('Score Cards', MARGIN, doc.y);
     doc.moveDown(0.35);
@@ -366,13 +378,14 @@ async function generatePDFReport(auditId) {
     kpiList.forEach(function(k, i) {
       var kx = MARGIN + (i % 4) * (kW + 7);
       var ky = kY0 + Math.floor(i / 4) * (kH + 6);
-      var sc = scoreColor(k.score);
+      var sc = k.score != null ? scoreColor(k.score) : C.gray;
+      var scoreText = k.score != null ? String(k.score) : '--';
       doc.roundedRect(kx, ky, kW, kH, 6).fill(C.white);
       doc.rect(kx, ky, kW, 3).fill(sc);
-      doc.fillColor(sc).fontSize(19).font('Helvetica-Bold').text(String(k.score), kx + 7, ky + 8, { width: kW - 30 });
-      doc.fillColor(C.gray).fontSize(7.5).font('Helvetica').text('/100', kx + kW - 28, ky + 13, { width: 24 });
+      doc.fillColor(sc).fontSize(19).font('Helvetica-Bold').text(scoreText, kx + 7, ky + 8, { width: kW - 30 });
+      doc.fillColor(C.gray).fontSize(7.5).font('Helvetica').text(k.score != null ? '/100' : 'N/A', kx + kW - 28, ky + 13, { width: 24 });
       doc.fillColor(C.textMid).fontSize(8).font('Helvetica').text(k.label, kx + 7, ky + 36, { width: kW - 14 });
-      progressBar(doc, kx + 7, ky + kH - 10, kW - 14, 5, k.score, sc);
+      progressBar(doc, kx + 7, ky + kH - 10, kW - 14, 5, k.score != null ? k.score : 0, sc);
     });
     doc.y = kY0 + 2 * (kH + 6) + 8;
 
@@ -858,14 +871,17 @@ async function generatePDFReport(auditId) {
         doc.rect(MARGIN, ry, CONT_W, 17).fill(idx % 2 === 0 ? C.white : '#F8FAFF');
         var sc_http  = (pg.http_status >= 200 && pg.http_status < 300) ? C.green : pg.http_status >= 400 ? C.critRed : C.amber;
         var sc_score = scoreColor(safeNum(pg.page_score));
-        var sc_idx   = pg.is_indexable ? C.green : C.amber;
+        var isConfirmedIdx = (pg.is_indexable === 1 || pg.is_indexable === true);
+        var isConfirmedNonIdx = (pg.is_indexable === 0 || pg.is_indexable === false);
+        var sc_idx   = isConfirmedIdx ? C.green : (isConfirmedNonIdx ? C.critRed : C.amber);
+        var idxText  = isConfirmedIdx ? 'Yes' : (isConfirmedNonIdx ? 'No' : 'Unknown');
         var issCount = issues.filter(function(i) { return i.page_id === pg.id; }).length;
         var sc_iss   = issCount > 5 ? C.critRed : issCount > 0 ? C.amber : C.green;
         var urlDisp  = (pg.url || '').replace(/^https?:\/\//, '').replace(/^www\./, '');
         doc.fillColor(C.navy).fontSize(6.5).font('Helvetica').text(trunc(urlDisp, 28), colXs[0], ry + 5, { width: tableCols[0].w });
         doc.fillColor(sc_http).fontSize(6.5).font('Helvetica-Bold').text(safeStr(pg.http_status, '-'), colXs[1], ry + 5, { width: tableCols[1].w, align: 'center' });
         doc.fillColor(sc_score).fontSize(6.5).font('Helvetica-Bold').text(pg.page_score != null ? String(pg.page_score) : '-', colXs[2], ry + 5, { width: tableCols[2].w, align: 'center' });
-        doc.fillColor(sc_idx).fontSize(6.5).font('Helvetica-Bold').text(pg.is_indexable ? 'Yes' : 'No', colXs[3], ry + 5, { width: tableCols[3].w, align: 'center' });
+        doc.fillColor(sc_idx).fontSize(6.5).font('Helvetica-Bold').text(idxText, colXs[3], ry + 5, { width: tableCols[3].w, align: 'center' });
         doc.fillColor(C.textMid).fontSize(6.5).font('Helvetica').text(trunc(pg.page_title || '-', 22), colXs[4], ry + 5, { width: tableCols[4].w });
         doc.fillColor(C.textMid).fontSize(6.5).font('Helvetica').text(pg.word_count != null ? String(pg.word_count) : '-', colXs[5], ry + 5, { width: tableCols[5].w, align: 'center' });
         doc.fillColor(sc_iss).fontSize(6.5).font('Helvetica-Bold').text(String(issCount), colXs[6], ry + 5, { width: tableCols[6].w, align: 'center' });
@@ -1256,6 +1272,7 @@ async function generateExcelReport(auditId) {
   workbook.creator = 'SEO Audit Platform';
   workbook.created = new Date();
 
+  const isScoreUnavailable = (audit.overall_score === null || audit.score_status === 'unavailable');
   const wsOverview = workbook.addWorksheet('Audit Overview');
   wsOverview.columns = [
     { header: 'Metric', key: 'metric', width: 30 },
@@ -1264,12 +1281,15 @@ async function generateExcelReport(auditId) {
   wsOverview.addRows([
     { metric: 'Website URL',        value: audit.url },
     { metric: 'Audit Date',         value: audit.created_at },
-    { metric: 'Overall Score',      value: audit.overall_score + '/100' },
-    { metric: 'Technical Score',    value: audit.technical_score + '/100' },
-    { metric: 'On-Page Score',      value: audit.onpage_score + '/100' },
-    { metric: 'Content Score',      value: audit.content_score + '/100' },
-    { metric: 'Indexability Score', value: audit.indexability_score + '/100' },
-    { metric: 'Total Pages',        value: pages.length },
+    { metric: 'Audit Status',       value: (audit.status || 'N/A').toUpperCase() },
+    { metric: 'Pages Discovered',   value: audit.pages_discovered || pages.length },
+    { metric: 'Pages Analyzed',     value: audit.pages_analyzed != null ? audit.pages_analyzed : pages.length },
+    { metric: 'Overall Score',      value: isScoreUnavailable ? 'SEO score unavailable — insufficient crawl data' : (audit.overall_score + '/100') },
+    { metric: 'Technical Score',    value: audit.technical_score != null ? (audit.technical_score + '/100') : 'N/A' },
+    { metric: 'On-Page Score',      value: audit.onpage_score != null ? (audit.onpage_score + '/100') : 'N/A' },
+    { metric: 'Content Score',      value: audit.content_score != null ? (audit.content_score + '/100') : 'N/A' },
+    { metric: 'Indexability Score', value: audit.indexability_score != null ? (audit.indexability_score + '/100') : 'N/A' },
+    { metric: 'Total Pages Crawled',value: pages.length },
     { metric: 'Total Issues',       value: issues.length },
   ]);
 
@@ -1289,7 +1309,7 @@ async function generateExcelReport(auditId) {
   pages.forEach(function(p) {
     wsPages.addRow({ url: p.url, status: p.http_status, title: p.page_title, t_len: p.title_length,
       meta: p.meta_description, h1: p.h1, canonical: p.canonical,
-      words: p.word_count, indexable: p.is_indexable ? 'Yes' : 'No', type: p.page_type });
+      words: p.word_count, indexable: (p.is_indexable === 1 || p.is_indexable === true) ? 'Yes' : ((p.is_indexable === 0 || p.is_indexable === false) ? 'No' : 'Unknown'), type: p.page_type });
   });
 
   const wsIssues = workbook.addWorksheet('Detected Issues');

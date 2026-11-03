@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "build": "node scripts/build_production.js",
     "test": "node scripts/run_all_tests.js",
     "test:qa": "node master_qa_audit.js",
     "test:auth": "node test_auth_and_regression.js",

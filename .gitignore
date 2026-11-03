@@ -9,10 +9,16 @@ node_modules/
 # Local application data
 storage/seo_audit_data.json
 storage/reports/
+storage/*.BACKUP*
+storage/*.bak
+storage/backups/
+*.BACKUP*
+*.bak
 
 # Vercel & Build outputs
 .vercel
 dist/
+public/dist/
 
 # Logs
 *.log

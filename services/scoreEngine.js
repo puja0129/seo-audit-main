@@ -104,8 +104,62 @@ async function calculateAuditScore(auditId) {
   if (!audit) throw new Error(`Audit ${auditId} not found`);
 
   const pages = db.prepare('SELECT * FROM audit_pages WHERE audit_id = ?').all(auditId);
+  const usablePages = pages.filter(p => p.http_status >= 200 && p.http_status < 400 && p.status === 'analyzed');
+
+  // ── Minimum Evidence Check for Overall Score ──────────────────────────────
+  // If zero usable HTML pages could be crawled (all blocked, timed out, or connection failed),
+  // an overall score cannot be calculated honestly. We must report score as unavailable.
+  if (usablePages.length === 0 && pages.length > 0) {
+    const hasRobotsBlocked = pages.some(p => p.status === 'robots_blocked');
+    const hasAccessDenied = pages.some(p => p.http_status === 403 || p.http_status === 401 || p.http_status === 429);
+    const reason = hasRobotsBlocked
+      ? 'All discovered pages were disallowed by target robots.txt'
+      : (hasAccessDenied ? 'Target server restricted crawler access (HTTP 403/429/bot protection)' : 'Target host unreachable or connection timed out');
+
+    const breakdown = {
+      _score_status: 'unavailable',
+      _confidence: 'none',
+      _reason: 'SEO score unavailable — insufficient crawl data',
+      _detailed_cause: `0 usable HTML pages could be crawled and analyzed. Cause: ${reason}.`,
+      _minimum_evidence_required: 'At least 1 successfully analyzed HTML page (HTTP 200 OK) is required for a valid overall SEO health score.',
+      _sample_size: 0,
+      _total_discovered: pages.length
+    };
+
+    db.prepare(`UPDATE audits SET
+      overall_score = NULL,
+      technical_score = NULL,
+      onpage_score = NULL,
+      content_score = NULL,
+      indexability_score = NULL,
+      links_score = NULL,
+      performance_score = NULL,
+      schema_score = NULL,
+      images_score = NULL,
+      accessibility_score = NULL,
+      security_score = NULL,
+      ai_search_score = NULL,
+      score_status = 'unavailable',
+      score_confidence = 'none',
+      score_breakdown = ?,
+      indexable_pages_count = 0
+      WHERE id = ?
+    `).run(JSON.stringify(breakdown), auditId);
+
+    return {
+      overall: null,
+      scoreStatus: 'unavailable',
+      scoreConfidence: 'none',
+      reason: breakdown._reason,
+      categoryScores: {},
+      breakdown,
+      indexableCount: 0,
+      totalPages: pages.length
+    };
+  }
+
   const validPages = pages.filter(p => p.http_status > 0);
-  const totalPages = validPages.length || 1;
+  const totalPages = usablePages.length || validPages.length || 1;
   const issues = db.prepare('SELECT category, severity, issue_code FROM seo_issues WHERE audit_id = ?').all(auditId);
 
   // Group issues by normalized category
@@ -244,6 +298,19 @@ async function calculateAuditScore(auditId) {
   const overall = totalWeight > 0 ? Math.round(weightedSum / totalWeight) : 0;
   const finalOverall = Math.max(0, Math.min(100, overall));
 
+  // Confidence and provisional status
+  const isPartialCrawl = (usablePages.length < pages.length) || (audit.status === 'partial');
+  const scoreStatus = isPartialCrawl ? 'provisional' : 'valid';
+  const scoreConfidence = isPartialCrawl ? 'partial' : 'high';
+
+  breakdown._score_status = scoreStatus;
+  breakdown._confidence = scoreConfidence;
+  breakdown._sample_size = usablePages.length;
+  breakdown._total_discovered = pages.length;
+  if (isPartialCrawl) {
+    breakdown._provisional_note = `Provisional score: calculated from ${usablePages.length} analyzed pages (${pages.length - usablePages.length} unreached or non-HTML).`;
+  }
+
   // Mathematical formula string for complete transparency
   const formulaExplanation = Object.entries(weights)
     .map(([c, w]) => `(${c}: ${categoryScores[c]} × ${w}%)`)
@@ -265,6 +332,8 @@ async function calculateAuditScore(auditId) {
     accessibility_score = ?,
     security_score = ?,
     ai_search_score = ?,
+    score_status = ?,
+    score_confidence = ?,
     score_breakdown = ?,
     indexable_pages_count = ?
     WHERE id = ?
@@ -281,6 +350,8 @@ async function calculateAuditScore(auditId) {
     accessibilityScore,
     securityScore,
     aiSearchScore,
+    scoreStatus,
+    scoreConfidence,
     JSON.stringify(breakdown),
     indexableCount,
     auditId
@@ -288,6 +359,8 @@ async function calculateAuditScore(auditId) {
 
   return {
     overall: finalOverall,
+    scoreStatus,
+    scoreConfidence,
     categoryScores,
     breakdown,
     indexableCount,
@@ -296,7 +369,7 @@ async function calculateAuditScore(auditId) {
 }
 
 function getScoreLabel(score) {
-  if (score === null || score === undefined) return 'Not Measured';
+  if (score === null || score === undefined) return 'SEO score unavailable — insufficient crawl data';
   if (score >= 90) return 'Excellent';
   if (score >= 80) return 'Good';
   if (score >= 70) return 'Fair';

@@ -19,6 +19,15 @@ function checkAuditAccess(auditId, user) {
   return { allowed: true };
 }
 
+function checkPageAccess(pageId, user) {
+  if (!user) return { allowed: false, status: 401, error: 'Authentication required' };
+  if (user.role === 'admin') return { allowed: true };
+  const db = getDB();
+  const page = db.prepare('SELECT audit_id FROM audit_pages WHERE id = ?').get(pageId);
+  if (!page) return { allowed: false, status: 404, error: 'Page not found' };
+  return checkAuditAccess(page.audit_id, user);
+}
+
 // POST /api/ai/analyze/:auditId - Run full AI analysis
 router.post('/analyze/:auditId', requireAuth, async (req, res) => {
   try {
@@ -84,9 +93,11 @@ router.get('/chat/:auditId', requireAuth, (req, res) => {
 });
 
 // POST /api/ai/generate/title - Generate better titles for a page
-router.post('/generate/title', async (req, res) => {
+router.post('/generate/title', requireAuth, async (req, res) => {
   try {
     const { pageId } = req.body;
+    const access = checkPageAccess(pageId, req.user);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
     const page = extractPageEvidence(pageId);
     if (!page) return res.status(404).json({ error: 'Page not found' });
 
@@ -133,9 +144,11 @@ Format JSON:
 });
 
 // POST /api/ai/generate/h1 - Generate H1 heading options for a page
-router.post('/generate/h1', async (req, res) => {
+router.post('/generate/h1', requireAuth, async (req, res) => {
   try {
     const { pageId, targetKeyword } = req.body;
+    const access = checkPageAccess(pageId, req.user);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
     const db = getDB();
     const page = extractPageEvidence(pageId);
     if (!page) return res.status(404).json({ error: 'Page not found' });
@@ -230,9 +243,11 @@ Return JSON:
 });
 
 // POST /api/ai/generate/meta - Generate meta description
-router.post('/generate/meta', async (req, res) => {
+router.post('/generate/meta', requireAuth, async (req, res) => {
   try {
     const { pageId } = req.body;
+    const access = checkPageAccess(pageId, req.user);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
     const page = extractPageEvidence(pageId);
     if (!page) return res.status(404).json({ error: 'Page not found' });
 
@@ -272,10 +287,17 @@ Format JSON:
 });
 
 // POST /api/ai/insights/:id/status - Update insight status (accepted, rejected, edited, completed)
-router.post('/insights/:id/status', (req, res) => {
+router.post('/insights/:id/status', requireAuth, (req, res) => {
   try {
-    const { status, edited_content } = req.body;
     const db = getDB();
+    if (req.user.role !== 'admin') {
+      const insight = db.prepare('SELECT audit_id FROM ai_insights WHERE id = ?').get(req.params.id);
+      if (insight) {
+        const access = checkAuditAccess(insight.audit_id, req.user);
+        if (!access.allowed) return res.status(access.status).json({ error: access.error });
+      }
+    }
+    const { status, edited_content } = req.body;
     db.prepare('UPDATE ai_insights SET status = ?, edited_content = ? WHERE id = ?')
       .run(status, edited_content || null, req.params.id);
     res.json({ success: true, message: `Insight status updated to ${status}` });
@@ -284,18 +306,24 @@ router.post('/insights/:id/status', (req, res) => {
   }
 });
 
-// GET /api/ai/usage - Usage statistics
-router.get('/usage', (req, res) => {
+// GET /api/ai/usage - Usage statistics (Protected)
+router.get('/usage', requireAuth, (req, res) => {
   try {
     const db = getDB();
-    const stats = db.prepare(`SELECT 
-      COUNT(*) as total_requests,
-      SUM(total_tokens) as total_tokens,
-      SUM(estimated_cost_usd) as total_cost
-      FROM ai_usage`).get();
-
-    const recent = db.prepare(`SELECT * FROM ai_usage ORDER BY created_at DESC LIMIT 20`).all();
-    res.json({ success: true, stats, recent });
+    const isAdmin = req.user && req.user.role === 'admin';
+    let statsQuery, recentQuery;
+    let params = [];
+    if (isAdmin) {
+      statsQuery = `SELECT COUNT(*) as total_requests, SUM(total_tokens) as total_tokens, SUM(estimated_cost_usd) as total_cost FROM ai_usage`;
+      recentQuery = `SELECT * FROM ai_usage ORDER BY created_at DESC LIMIT 20`;
+    } else {
+      statsQuery = `SELECT COUNT(*) as total_requests, SUM(u.total_tokens) as total_tokens, SUM(u.estimated_cost_usd) as total_cost FROM ai_usage u JOIN audits a ON u.audit_id = a.id WHERE a.user_id = ?`;
+      recentQuery = `SELECT u.* FROM ai_usage u JOIN audits a ON u.audit_id = a.id WHERE a.user_id = ? ORDER BY u.created_at DESC LIMIT 20`;
+      params = [req.user.id];
+    }
+    const stats = db.prepare(statsQuery).get(...params);
+    const recent = db.prepare(recentQuery).all(...params);
+    res.json({ success: true, stats: stats || { total_requests: 0, total_tokens: 0, total_cost: 0 }, recent: recent || [] });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -693,14 +693,42 @@ async function runCrawl(auditId) {
       ? (depths.reduce((a, b) => a + b, 0) / depths.length).toFixed(1)
       : 0;
 
-    const finalStatus = isPartial ? 'partial' : 'completed';
-    const finalStage  = isPartial ? 'Partial Audit Complete' : 'Audit Complete';
-    const finalMsg    = isPartial
+    const allCrawlPages = db.prepare('SELECT status, http_status FROM audit_pages WHERE audit_id = ?').all(auditId);
+    const usableCrawlPages = allCrawlPages.filter(p => p.http_status >= 200 && p.http_status < 400 && p.status === 'analyzed');
+    const robotsBlockedCount = allCrawlPages.filter(p => p.status === 'robots_blocked').length;
+    const accessDeniedCount = allCrawlPages.filter(p => p.http_status === 403 || p.http_status === 401 || p.http_status === 429).length;
+    const connErrorCount = allCrawlPages.filter(p => p.http_status === 0 || p.http_status === 408 || p.status === 'connection_error' || p.status === 'timeout').length;
+
+    let finalStatus = isPartial ? 'partial' : 'completed';
+    let finalStage  = isPartial ? 'Partial Audit Complete' : 'Audit Complete';
+    let finalMsg    = isPartial
       ? `Crawl limit (${maxPages} pages) reached. ${queue ? queue.length : 0} URLs discovered but not crawled.`
       : 'All crawl stages, scoring, and diagnostics finished successfully';
 
-    const discoveredCount = Math.max(visited.size, pageCount);
-    const analyzedCount = pageCount;
+    if (usableCrawlPages.length === 0 && allCrawlPages.length > 0) {
+      if (robotsBlockedCount > 0 || accessDeniedCount > 0) {
+        finalStatus = 'blocked';
+        finalStage  = 'Crawl Blocked by Target';
+        finalMsg    = robotsBlockedCount > 0
+          ? `All ${allCrawlPages.length} discovered pages were disallowed by target robots.txt. SEO health score unavailable.`
+          : `Target server denied crawler access (HTTP 403/429/Access Controls). SEO health score unavailable.`;
+      } else if (connErrorCount > 0) {
+        finalStatus = 'failed';
+        finalStage  = 'Host Unreachable / Connection Failed';
+        finalMsg    = `Could not establish network connection to target host or requests timed out. SEO health score unavailable.`;
+      } else {
+        finalStatus = 'partial';
+        finalStage  = 'Insufficient Usable Data';
+        finalMsg    = `Crawl completed with 0 usable HTML pages. SEO health score unavailable.`;
+      }
+    } else if (usableCrawlPages.length > 0 && isPartial) {
+      finalStatus = 'partial';
+      finalStage  = 'Partial Crawl Complete';
+      finalMsg    = `Crawl limit (${maxPages} pages) reached. Scored on ${usableCrawlPages.length} analyzed pages (provisional score).`;
+    }
+
+    const discoveredCount = Math.max(visited.size, pageCount, allCrawlPages.length);
+    const analyzedCount = usableCrawlPages.length;
     const skippedCount = Math.max(0, discoveredCount - analyzedCount);
 
     db.prepare(`UPDATE audits SET status = ?, current_stage = ?, current_activity = ?,
@@ -806,16 +834,48 @@ async function crawlSinglePage({ item, auditId, baseUrl, baseDomain, sitemapUrls
       hasTrackingParams = TRACKING_PARAMS.some(p => pu.searchParams.has(p)) ? 1 : 0;
     } catch {}
 
+    let pageStatus = 'fetched';
+    let pageIndexable = null;
+    let pageIndexReason = null;
+
+    if (result.status === 404 || result.status === 410) {
+      pageStatus = 'not_found';
+      pageIndexable = 0;
+      pageIndexReason = `HTTP ${result.status} Not Found`;
+    } else if (result.status === 403 || result.status === 401) {
+      pageStatus = 'access_denied';
+      pageIndexable = 0;
+      pageIndexReason = `HTTP ${result.status} Access Denied`;
+    } else if (result.status === 429) {
+      pageStatus = 'rate_limited';
+      pageIndexable = null;
+      pageIndexReason = 'Unknown — rate limited (HTTP 429)';
+    } else if (result.status === 408) {
+      pageStatus = 'timeout';
+      pageIndexable = null;
+      pageIndexReason = 'Unknown — request timed out';
+    } else if (result.status === 0) {
+      pageStatus = 'connection_error';
+      pageIndexable = null;
+      pageIndexReason = `Unknown — connection failed (${result.error || 'network error'})`;
+    } else if (result.status >= 500) {
+      pageStatus = 'server_error';
+      pageIndexable = null;
+      pageIndexReason = `Unknown — server error (HTTP ${result.status})`;
+    }
+
     db.prepare(`UPDATE audit_pages SET
       http_status = ?, response_time = ?, redirect_url = ?, content_type = ?,
       redirect_chain = ?, redirect_hops = ?, is_redirect_loop = ?,
-      url_params_count = ?, has_tracking_params = ?, status = 'fetched'
+      url_params_count = ?, has_tracking_params = ?, status = ?,
+      is_indexable = ?, indexability_reason = ?
       WHERE id = ?`).run(
       result.status, result.responseTime,
       result.finalUrl !== item.url ? result.finalUrl : null,
       result.contentType, JSON.stringify(result.redirectChain || []),
       result.redirectHops || 0, result.isRedirectLoop ? 1 : 0,
       urlParamsCount, hasTrackingParams,
+      pageStatus, pageIndexable, pageIndexReason,
       pageId
     );
   } catch {}
@@ -823,7 +883,7 @@ async function crawlSinglePage({ item, auditId, baseUrl, baseDomain, sitemapUrls
   // ── Parse HTML ────────────────────────────────────────────────────────────
   if (!result.data || typeof result.data !== 'string' ||
       !result.contentType.includes('html')) {
-    db.prepare('UPDATE audit_pages SET status = ? WHERE id = ?').run('analyzed', pageId);
+    // If response was not HTML or had no data, do not overwrite failure status to 'analyzed'
     return;
   }
 

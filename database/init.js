@@ -319,6 +319,11 @@ class PureJsDatabase {
             // Handle col = col + 1 pattern for atomic increments
             const colName = valExpr.split('+')[0].trim();
             updates.push({ col, value: null, isIncrement: true, incrCol: colName });
+          } else if (/^([a-zA-Z0-9_]+)\s*\+\s*\?$/i.test(valExpr)) {
+            // Handle col = col + ? pattern for parameter increments/additions
+            const colName = valExpr.match(/^([a-zA-Z0-9_]+)\s*\+\s*\?$/i)[1].trim();
+            const addVal = params[paramIdx++];
+            updates.push({ col, value: addVal, isParamAdd: true, addCol: colName });
           } else if (valExpr.trim().toUpperCase() === 'NULL') {
             updates.push({ col, value: null });
           } else {
@@ -336,6 +341,10 @@ class PureJsDatabase {
                 if (u.value !== null && u.value !== undefined) row[u.col] = u.value;
               } else if (u.isIncrement) {
                 row[u.col] = (parseInt(row[u.incrCol] || row[u.col] || 0, 10) + 1);
+              } else if (u.isParamAdd) {
+                const base = parseFloat(row[u.addCol] || row[u.col] || 0);
+                const toAdd = parseFloat(u.value || 0);
+                row[u.col] = Math.round((base + toAdd) * 100000) / 100000;
               } else {
                 row[u.col] = u.value;
               }
@@ -503,9 +512,16 @@ class PureJsDatabase {
       rows = joined;
     }
 
-    // Aggregations (COUNT(*), SUM(...))
+    // Aggregations (COUNT(*), SUM(...), COUNT(DISTINCT ...))
     if (/COUNT\(|SUM\(/i.test(selectClause)) {
       const aggRow = {};
+      if (/COUNT\(\s*DISTINCT\s+([a-zA-Z0-9_]+)\s*\)\s+as\s+([a-zA-Z0-9_]+)/i.test(selectClause)) {
+        const m = selectClause.match(/COUNT\(\s*DISTINCT\s+([a-zA-Z0-9_]+)\s*\)\s+as\s+([a-zA-Z0-9_]+)/i);
+        const col = m[1];
+        const alias = m[2];
+        const distinctVals = new Set(rows.map(r => r[col]).filter(v => v !== null && v !== undefined && v !== ''));
+        aggRow[alias] = distinctVals.size;
+      }
       if (/COUNT\(\*\)\s+as\s+([a-zA-Z0-9_]+)/i.test(selectClause)) {
         const alias = selectClause.match(/COUNT\(\*\)\s+as\s+([a-zA-Z0-9_]+)/i)[1];
         aggRow[alias] = rows.length;
@@ -525,7 +541,24 @@ class PureJsDatabase {
       if (Object.keys(aggRow).length > 0) return [aggRow];
     }
 
-    // DISTINCT target_url
+    // Generic DISTINCT single-column deduplication
+    // e.g. SELECT DISTINCT domain FROM audits WHERE domain IS NOT NULL
+    const genericDistinctMatch = selectClause.match(/^DISTINCT\s+([a-zA-Z0-9_]+)$/i);
+    if (genericDistinctMatch) {
+      const col = genericDistinctMatch[1];
+      const distinctSet = new Set();
+      const distinctRows = [];
+      for (const r of rows) {
+        const val = r[col];
+        if (val !== null && val !== undefined && val !== '' && !distinctSet.has(val)) {
+          distinctSet.add(val);
+          distinctRows.push({ [col]: val });
+        }
+      }
+      return distinctRows;
+    }
+
+    // Legacy: DISTINCT target_url (kept for backward compat)
     if (/DISTINCT\s+target_url/i.test(selectClause)) {
       const distinctSet = new Set();
       const distinctRows = [];
@@ -968,6 +1001,13 @@ function initDatabase() {
     CREATE TABLE IF NOT EXISTS analytics_page_metrics;
     CREATE TABLE IF NOT EXISTS analytics_source_metrics;
     CREATE TABLE IF NOT EXISTS search_console_metrics;
+
+    -- Specialised SEO Agent Team Architecture Tables
+    CREATE TABLE IF NOT EXISTS agent_tasks;
+    CREATE TABLE IF NOT EXISTS agent_execution_traces;
+    CREATE TABLE IF NOT EXISTS agent_budgets;
+    CREATE TABLE IF NOT EXISTS agent_safety_approvals;
+    CREATE TABLE IF NOT EXISTS security_audit_logs;
 
     INSERT OR IGNORE INTO settings (key, value) VALUES
       ('app_name', 'SEO Audit Platform'),

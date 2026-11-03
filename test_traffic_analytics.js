@@ -94,9 +94,9 @@ async function runTests() {
 
     // User A launches an audit
     const auditResA = await axios.post(`${BASE_URL}/api/audits`, {
-      url: 'http://127.0.0.1:4000/',
-      audit_mode: 'local',
-      max_pages: 10
+      url: 'https://example.com',
+      audit_mode: 'live',
+      max_pages: 1
     }, { headers: headersA });
     assert(auditResA.status === 200 && Boolean(auditResA.data.auditId), 'User A launched audit');
     const auditIdA = auditResA.data.auditId;
@@ -130,7 +130,7 @@ async function runTests() {
     console.log('\n--- Step 5: Provider Connections Management ---');
     const connGa4Res = await axios.post(`${BASE_URL}/api/analytics/connections`, {
       auditId: auditIdA,
-      websiteDomain: '127.0.0.1',
+      websiteDomain: 'example.com',
       provider: 'ga4',
       propertyId: 'properties/123456789',
       propertyName: 'Production GA4 Property',
@@ -141,16 +141,16 @@ async function runTests() {
 
     const connGscRes = await axios.post(`${BASE_URL}/api/analytics/connections`, {
       auditId: auditIdA,
-      websiteDomain: '127.0.0.1',
+      websiteDomain: 'example.com',
       provider: 'gsc',
-      propertyId: 'sc-domain:127.0.0.1',
+      propertyId: 'sc-domain:example.com',
       propertyName: 'Search Console Property'
     }, { headers: headersA });
     assert(connGscRes.status === 200 && Boolean(connGscRes.data.id), 'GSC connection created');
 
     const connClarityRes = await axios.post(`${BASE_URL}/api/analytics/connections`, {
       auditId: auditIdA,
-      websiteDomain: '127.0.0.1',
+      websiteDomain: 'example.com',
       provider: 'clarity',
       propertyId: 'clarity_proj_9988',
       propertyName: 'Clarity Workspace'

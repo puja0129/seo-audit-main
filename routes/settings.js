@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const { getDB } = require('../database/init');
 const { testProvider, sanitizeAiError } = require('../services/aiService');
-const { requireAuth } = require('../services/authService');
+const { requireAuth, requireAdmin } = require('../services/authService');
+const { logSecurityEvent } = require('../services/securityLogger');
 
 // GET /api/settings - Get application settings
 // Public-safe subset returned for unauthenticated requests.
@@ -28,8 +29,8 @@ router.get('/', (req, res) => {
     };
 
     // Provider list: strip api_key/api_secret from unauthenticated responses
-    const isAuthenticated = !!(req.user);
-    const providerCols = isAuthenticated
+    const isAdmin = !!(req.user && req.user.role === 'admin');
+    const providerCols = isAdmin
       ? 'id, name, display_name, is_enabled, last_tested_at, last_test_status, config'
       : 'id, name, display_name, is_enabled, last_tested_at, last_test_status';
     const providers = db.prepare(`SELECT ${providerCols} FROM api_providers`).all();
@@ -45,9 +46,9 @@ router.get('/', (req, res) => {
       implementation_status: IMPLEMENTED_PROVIDERS.has(p.name) ? 'available' : 'not_implemented'
     }));
 
-    // Strip sensitive keys from unauthenticated responses
+    // Strip sensitive keys from non-admin responses
     let safeSettings = settings;
-    if (!isAuthenticated) {
+    if (!isAdmin) {
       const SAFE_KEYS = new Set([
         'app_name', 'score_weight_technical', 'score_weight_onpage', 'score_weight_content',
         'score_weight_indexability', 'score_weight_links', 'score_weight_performance',
@@ -67,8 +68,8 @@ router.get('/', (req, res) => {
 });
 
 
-// POST /api/settings - Update application settings (Requires authentication)
-router.post('/', requireAuth, (req, res) => {
+// POST /api/settings - Update application settings (Requires Admin)
+router.post('/', requireAdmin, (req, res) => {
   try {
     const db = getDB();
     const updates = req.body;
@@ -81,14 +82,21 @@ router.post('/', requireAuth, (req, res) => {
     });
 
     updateMany(updates);
+    logSecurityEvent({
+      event: 'SETTINGS_MODIFIED',
+      userId: req.user.id,
+      ip: req.ip,
+      details: { updatedKeys: Object.keys(updates) },
+      severity: 'INFO'
+    });
     res.json({ success: true, message: 'Settings saved successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST /api/settings/providers/:name - Update API provider credentials (Requires authentication)
-router.post('/providers/:name', requireAuth, (req, res) => {
+// POST /api/settings/providers/:name - Update API provider credentials (Requires Admin)
+router.post('/providers/:name', requireAdmin, (req, res) => {
   try {
     const { api_key, api_secret, is_enabled, config } = req.body;
     const db = getDB();
@@ -112,8 +120,8 @@ router.post('/providers/:name', requireAuth, (req, res) => {
   }
 });
 
-// POST /api/settings/providers/:name/test - Test connection (Requires authentication)
-router.post('/providers/:name/test', requireAuth, async (req, res) => {
+// POST /api/settings/providers/:name/test - Test connection (Requires Admin)
+router.post('/providers/:name/test', requireAdmin, async (req, res) => {
   const providerName = req.params.name;
   let apiKey = req.body.api_key;
 

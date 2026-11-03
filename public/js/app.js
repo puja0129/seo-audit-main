@@ -2471,23 +2471,50 @@ async function loadAuditDetails(auditId) {
     const ovDate = document.getElementById('overviewAuditDate');
     if (ovDate) ovDate.textContent = 'Crawled ' + formatSafeDate(audit.created_at);
     const ovPill = document.getElementById('overviewAuditStatusPill');
+    const isComplete = audit.status === 'completed' || audit.status === 'partial' || audit.status === 'blocked';
     if (ovPill) {
-      const isComplete = audit.status === 'completed' || audit.status === 'partial';
-      ovPill.textContent = (audit.status === 'partial' ? 'Completed (Sample)' : (audit.status || 'Active')).toUpperCase();
-      ovPill.className = 'pill ' + (isComplete ? 'badge-low' : (audit.status === 'failed' ? 'badge-critical' : 'badge-high'));
+      let pillText = (audit.status || 'Active').toUpperCase();
+      let pillClass = 'badge-high';
+      if (audit.audit_mode === 'sample' || audit.status === 'sample') {
+        pillText = 'SAMPLE AUDIT';
+        pillClass = 'badge-info';
+      } else if (audit.status === 'blocked') {
+        pillText = 'BLOCKED (ACCESS RESTRICTED)';
+        pillClass = 'badge-critical';
+      } else if (audit.status === 'partial') {
+        pillText = 'PARTIAL (PROVISIONAL)';
+        pillClass = 'badge-high';
+      } else if (audit.status === 'completed') {
+        pillText = 'COMPLETED';
+        pillClass = 'badge-low';
+      } else if (audit.status === 'failed') {
+        pillText = 'FAILED';
+        pillClass = 'badge-critical';
+      }
+      ovPill.textContent = pillText;
+      ovPill.className = 'pill ' + pillClass;
       if (isComplete) {
-        setOverlayStage(9, 'Audit Complete — All 8 Stages Verified', 'COMPLETE');
+        setOverlayStage(9, audit.status === 'blocked' ? 'Audit Finished — Crawl Blocked by Target' : 'Audit Complete — All Stages Finished', 'COMPLETE');
       }
     }
 
     // Update Overview Cards
-    const scoreVal = audit.overall_score || 0;
+    const isScoreUnavailable = (audit.overall_score == null || audit.score_status === 'unavailable');
+    const scoreVal = isScoreUnavailable ? '--' : audit.overall_score;
     const scoreValEl = document.getElementById('overviewScoreVal');
     if (scoreValEl) scoreValEl.textContent = scoreVal;
     const scoreRingEl = document.getElementById('overviewScoreRing');
-    if (scoreRingEl) scoreRingEl.style.setProperty('--score', scoreVal);
+    if (scoreRingEl) scoreRingEl.style.setProperty('--score', isScoreUnavailable ? 0 : audit.overall_score);
 
-    const scoreStatus = scoreVal >= 85 ? 'Excellent Health' : (scoreVal >= 70 ? 'Good / Needs Optimization' : 'Critical Flaws Present');
+    let scoreStatus = 'SEO score unavailable — insufficient crawl data';
+    if (!isScoreUnavailable) {
+      scoreStatus = audit.overall_score >= 85 ? 'Excellent Health' : (audit.overall_score >= 70 ? 'Good / Needs Optimization' : 'Critical Flaws Present');
+      if (audit.status === 'partial' || audit.score_status === 'provisional') {
+        scoreStatus += ' (Provisional — ' + (audit.pages_analyzed || 0) + ' Pages Analyzed)';
+      }
+    } else {
+      scoreStatus = 'SEO score unavailable — insufficient crawl data';
+    }
     const scoreStatusEl = document.getElementById('overviewScoreStatus');
     if (scoreStatusEl) scoreStatusEl.textContent = scoreStatus;
 
@@ -2495,9 +2522,13 @@ async function loadAuditDetails(auditId) {
     if (pagesCountEl) pagesCountEl.textContent = audit.pages_analyzed || audit.pages_discovered || 0;
     const indexableEl = document.getElementById('overviewIndexablePages');
     if (indexableEl) {
-      const indexableCount = audit.indexable_pages_count != null ? audit.indexable_pages_count : (audit.pages_analyzed || 0);
+      const indexableCount = audit.indexable_pages_count != null ? audit.indexable_pages_count : 0;
       const totalPages = audit.pages_analyzed || audit.pages_discovered || 0;
-      indexableEl.textContent = `${indexableCount} of ${totalPages} Indexable`;
+      if (isScoreUnavailable && indexableCount === 0) {
+        indexableEl.textContent = `0 of ${totalPages} (Unverified / Blocked)`;
+      } else {
+        indexableEl.textContent = `${indexableCount} of ${totalPages} Indexable`;
+      }
     }
     const critEl = document.getElementById('overviewCriticalCount');
     if (critEl) critEl.textContent = data.issuesCount?.critical || 0;
@@ -3043,7 +3074,7 @@ function pollAuditUntilComplete(auditId, maxPages, payload) {
         clearInterval(auditPollId);
         failAuditOverlay(p.error_message || 'Crawl failed', analyzed > 0, payload);
         loadAudits();
-      } else if (p.status === 'completed' || p.status === 'partial') {
+      } else if (p.status === 'completed' || p.status === 'partial' || p.status === 'blocked') {
         clearInterval(auditPollId);
         setOverlayStage(9, 'Audit Complete — All 8 Stages Verified', 'COMPLETE');
         if (fillEl) fillEl.style.width = '100%';
@@ -3830,9 +3861,9 @@ function renderScoreTransparency(audit, scoreBreakdown) {
         <tfoot>
           <tr style="border-top:2px solid var(--border); background:var(--bg);">
             <td style="padding:0.5rem; font-weight:700; color:var(--text-dark);" colspan="2">Overall Score</td>
-            <td style="text-align:center; padding:0.5rem;"><strong style="font-size:1.1rem; color:var(--primary-dark);">${audit.overall_score ?? 0}</strong>/100</td>
+            <td style="text-align:center; padding:0.5rem;"><strong style="font-size:1.1rem; color:var(--primary-dark);">${audit.overall_score != null ? audit.overall_score + '/100' : '--'}</strong></td>
             <td colspan="2" style="padding:0.5rem; color:var(--secondary); font-size:0.75rem;">
-              ${bd.performance?.score == null ? '⚠ Performance excluded from weighted average (no data)' : 'All categories included in weighted average'}
+              ${audit.overall_score == null ? '⚠ SEO score unavailable — insufficient crawl data' : (bd.performance?.score == null ? '⚠ Performance excluded from weighted average (no data)' : 'All categories included in weighted average')}
             </td>
           </tr>
         </tfoot>
@@ -5379,7 +5410,7 @@ function updateReportsView() {
   if (domainEl) domainEl.textContent = audit.domain || audit.url || 'Audit Target';
   if (badgeEl) {
     badgeEl.style.display = 'inline-block';
-    badgeEl.textContent = (audit.status === 'completed' || audit.status === 'partial') ? 'Ready' : (audit.status || 'Active');
+    badgeEl.textContent = (audit.status === 'completed' || audit.status === 'partial' || audit.status === 'blocked') ? 'Ready' : (audit.status || 'Active');
   }
   if (scoreEl) scoreEl.textContent = (audit.overall_score != null ? audit.overall_score : '--') + '/100';
   if (pagesEl) pagesEl.textContent = audit.pages_analyzed || audit.pages_discovered || 0;

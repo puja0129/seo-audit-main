@@ -14,6 +14,7 @@ const express = require('express');
 const router = express.Router();
 const { requireAdmin, toSafeUser, resetUserAudit, resetUserDevice } = require('../services/authService');
 const { getDB } = require('../database/init');
+const { getSecurityLogs } = require('../services/securityLogger');
 
 // All admin routes require admin role
 router.use(requireAdmin);
@@ -332,6 +333,20 @@ router.post('/audits/bulk-delete', (req, res) => {
     }
 
     res.json({ success: true, message: `${deletedCount} audit(s) permanently deleted`, deletedCount });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ─── GET /api/admin/security-logs ───────────────────────────────────────────
+
+router.get('/security-logs', (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit || '50', 10);
+    const event = req.query.event || null;
+    const severity = req.query.severity || null;
+    const logs = getSecurityLogs({ limit, event, severity });
+    res.json({ success: true, count: logs.length, logs });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

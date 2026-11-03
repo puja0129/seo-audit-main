@@ -32,6 +32,15 @@ function checkAuditAccess(auditId, user) {
   const audit = db.prepare('SELECT user_id FROM audits WHERE id = ?').get(auditId);
   if (!audit) return { allowed: false, status: 404, error: 'Audit not found' };
   if (audit.user_id && audit.user_id !== user.id) {
+    try {
+      const { logSecurityEvent } = require('../services/securityLogger');
+      logSecurityEvent({
+        event: 'TENANT_VIOLATION_BLOCKED',
+        userId: user.id,
+        details: { targetAuditId: auditId, resource: 'audit' },
+        severity: 'HIGH'
+      });
+    } catch {}
     return { allowed: false, status: 403, error: 'Access denied: You do not have permission to access this audit.' };
   }
   return { allowed: true };
@@ -264,7 +273,7 @@ router.post('/', requireAuth, async (req, res) => {
 
         // Stage 2: AI analysis (async, after crawl — audit never fails if AI fails)
         const auditRecord = db.prepare('SELECT status FROM audits WHERE id = ?').get(auditId);
-        if (auditRecord && (auditRecord.status === 'completed' || auditRecord.status === 'partial')) {
+        if (auditRecord && (auditRecord.status === 'completed' || auditRecord.status === 'partial' || auditRecord.status === 'blocked')) {
           db.prepare('UPDATE audits SET current_stage = ?, current_activity = ? WHERE id = ?')
             .run('AI Analysis', 'Running intelligent SEO analysis in background...', auditId);
           try {
@@ -406,7 +415,7 @@ router.get('/:id/progress', requireAuth, (req, res) => {
     const crawlCoverage = discovered > 0 ? Math.min(100, Math.round((crawled / discovered) * 100)) : 100;
 
     let progressPct = 0;
-    if (audit.status === 'completed' || audit.status === 'partial') {
+    if (audit.status === 'completed' || audit.status === 'partial' || audit.status === 'blocked') {
       progressPct = 100;
     } else if (discovered > 0) {
       progressPct = Math.min(99, Math.round((crawled / Math.min(discovered, maxPg)) * 100));
@@ -629,7 +638,7 @@ router.post('/:id/rerun', requireAuth, async (req, res) => {
       try {
         await runCrawl(audit.id);
         const freshRecord = db.prepare('SELECT status FROM audits WHERE id = ?').get(audit.id);
-        if (freshRecord && (freshRecord.status === 'completed' || freshRecord.status === 'partial')) {
+        if (freshRecord && (freshRecord.status === 'completed' || freshRecord.status === 'partial' || freshRecord.status === 'blocked')) {
           db.prepare('UPDATE audits SET current_stage = ?, current_activity = ? WHERE id = ?')
             .run('AI Analysis', 'Running AI analysis in background...', audit.id);
           try { await runAIAnalysis(audit.id); } catch (aiErr) {
@@ -708,8 +717,11 @@ router.post('/bulk-delete', requireAuth, (req, res) => {
 });
 
 // GET /api/audits/:id/normalized - Canonical normalized audit object (Single Source of Truth)
-router.get('/:id/normalized', (req, res) => {
+router.get('/:id/normalized', requireAuth, (req, res) => {
   try {
+    const access = checkAuditAccess(req.params.id, req.user);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
+
     const normalized = buildNormalizedAudit(req.params.id);
     res.json({ success: true, audit: normalized });
   } catch (err) {
@@ -718,8 +730,11 @@ router.get('/:id/normalized', (req, res) => {
 });
 
 // GET /api/audits/:id/checks - Granular benchmark SEO checks (PASS / WARNING / FAIL)
-router.get('/:id/checks', async (req, res) => {
+router.get('/:id/checks', requireAuth, async (req, res) => {
   try {
+    const access = checkAuditAccess(req.params.id, req.user);
+    if (!access.allowed) return res.status(access.status).json({ error: access.error });
+
     let result = getAuditChecks(req.params.id);
     if (!result || result.checks.length === 0) {
       // Evaluate on the fly if audit pages exist

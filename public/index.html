@@ -849,22 +849,22 @@
         <div id="adminTab-overview" class="admin-section-pane active">
           <!-- Live Metrics Grid -->
           <div id="adminOverviewStatsRow" class="grid-4 animate-stagger-2" style="margin-bottom: 1.5rem;">
-            <div class="stat-card">
+            <div class="stat-card" role="button" tabindex="0" onclick="switchAdminSubTab('users')" onkeydown="if(event.key==='Enter'||event.key===' ')switchAdminSubTab('users')" title="Click to view User Management" style="cursor: pointer;">
               <div class="stat-title">Total Users <i class="fa-solid fa-users"></i></div>
               <div class="stat-value" id="admStatTotalUsers">0</div>
               <div class="stat-sub" id="admStatActiveUsers">0 Active</div>
             </div>
-            <div class="stat-card">
+            <div class="stat-card" role="button" tabindex="0" onclick="switchAdminSubTab('audits')" onkeydown="if(event.key==='Enter'||event.key===' ')switchAdminSubTab('audits')" title="Click to view All SEO Audits" style="cursor: pointer;">
               <div class="stat-title">Total Audits Run <i class="fa-solid fa-chart-line"></i></div>
               <div class="stat-value" id="admStatTotalAudits">0</div>
               <div class="stat-sub" id="admStatCompletedAudits">0 Completed</div>
             </div>
-            <div class="stat-card">
+            <div class="stat-card" role="button" tabindex="0" onclick="switchAdminSubTab('audits')" onkeydown="if(event.key==='Enter'||event.key===' ')switchAdminSubTab('audits')" title="Click to view Audited Websites" style="cursor: pointer;">
               <div class="stat-title">Websites Audited <i class="fa-solid fa-globe"></i></div>
               <div class="stat-value" id="admStatTotalWebsites">0</div>
               <div class="stat-sub">Unique Domains</div>
             </div>
-            <div class="stat-card">
+            <div class="stat-card" role="button" tabindex="0" onclick="switchAdminSubTab('reports')" onkeydown="if(event.key==='Enter'||event.key===' ')switchAdminSubTab('reports')" title="Click to view Reports & PDFs" style="cursor: pointer;">
               <div class="stat-title">Generated Reports <i class="fa-solid fa-file-invoice"></i></div>
               <div class="stat-value" id="admStatTotalReports">0</div>
               <div class="stat-sub">PDFs & Excel</div>

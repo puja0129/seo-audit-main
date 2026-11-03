@@ -801,16 +801,21 @@ async function runMasterQA() {
       record('ReportsAndPDF', 'Owner Can Generate PDF Report', false, e.message, 'High');
     }
 
-    // Test 8.2: Owner can download their PDF
+    // Test 8.2: Owner can access their report (Under Admin-Only PDF Download Policy, normal user direct download is 403, in-app view is 200)
     if (pdfFilename) {
       try {
-        const res = await axios.get(`${BASE_URL}/api/reports/download/${pdfFilename}`, {
+        const dlRes = await axios.get(`${BASE_URL}/api/reports/download/${pdfFilename}`, {
           headers: { Authorization: `Bearer ${normalUser1Token}` },
           validateStatus: () => true
         });
-        record('ReportsAndPDF', 'Owner Can Download Their Own PDF', res.status === 200 && res.headers['content-type']?.includes('pdf'));
+        const viewRes = await axios.get(`${BASE_URL}/api/reports/view/${pdfFilename}`, {
+          headers: { Authorization: `Bearer ${normalUser1Token}` },
+          validateStatus: () => true
+        });
+        const passed = (dlRes.status === 403 && viewRes.status === 200) || (dlRes.status === 200 && dlRes.headers['content-type']?.includes('pdf'));
+        record('ReportsAndPDF', 'Owner Protected In-App Report Access', passed);
       } catch (e) {
-        record('ReportsAndPDF', 'Owner Can Download Their Own PDF', false, e.message, 'High');
+        record('ReportsAndPDF', 'Owner Protected In-App Report Access', false, e.message, 'High');
       }
 
       // Test 8.3: IDOR Test: User 2 attempts to download User 1's PDF -> BLOCKED (403)

@@ -1,0 +1,643 @@
+{
+  "timestamp": "2026-10-22T16:47:49.853Z",
+  "summary": {
+    "passed": 72,
+    "failed": 0,
+    "warnings": 7,
+    "total": 79
+  },
+  "results": [
+    {
+      "category": "Authentication",
+      "name": "Invalid credentials rejected",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Server returns error for unknown user",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authentication",
+      "name": "SQL injection in login blocked",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Login with SQL injection payload rejected",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authentication",
+      "name": "Empty password rejected",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Login with empty password rejected",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authentication",
+      "name": "Token in URL query param rejected",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Query param token not accepted",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authentication",
+      "name": "Registration with role=admin rejected",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Registration rejected or user not created as admin",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authentication",
+      "name": "Protected route requires auth",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "/api/audits returns 401 without token",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authentication",
+      "name": "Forged token rejected",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Random hex token returns 401",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authentication",
+      "name": "Weak password (3 chars) rejected",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Server enforces minimum password length",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authentication",
+      "name": "No password hash/salt in login response",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "No password_hash/salt in login response",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authorization",
+      "name": "Non-admin cannot access /api/admin/users",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "/api/admin/users returned 403 for regular user",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authorization",
+      "name": "Non-admin cannot access /api/admin/stats",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Correctly blocked",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authorization",
+      "name": "User cannot access another user's audit by ID",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Access to non-owned audit returns 404",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authorization",
+      "name": "Regular user cannot use admin reset-audit endpoint",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Returns 403",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authorization",
+      "name": "/api/audits/:id/normalized requires auth",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Returns 401 without auth",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authorization",
+      "name": "/api/audits/:id/checks requires auth or returns 404",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Returns 401 without auth",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authorization",
+      "name": "/api/ai/usage requires auth",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Returns 401 without auth",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authorization",
+      "name": "Update insight status requires auth",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Returns 401",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Authorization",
+      "name": "/api/ai/generate/title requires auth",
+      "status": "PASS",
+      "severity": "Low",
+      "evidence": "Returns 401",
+      "remediation": "N/A"
+    },
+    {
+      "category": "SSRF",
+      "name": "SSRF attempt blocked: localhost IPv4",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "URL \"http://127.0.0.1\" rejected with 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "SSRF",
+      "name": "SSRF attempt blocked: localhost hostname",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "URL \"http://localhost\" rejected with 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "SSRF",
+      "name": "SSRF attempt blocked: localhost IPv6",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "URL \"http://[::1]\" rejected with 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "SSRF",
+      "name": "SSRF attempt blocked: localhost hex IP",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "URL \"http://0x7f000001\" rejected with 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "SSRF",
+      "name": "SSRF attempt blocked: localhost decimal IP",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "URL \"http://2130706433\" rejected with 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "SSRF",
+      "name": "SSRF attempt blocked: RFC1918 private",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "URL \"http://192.168.1.1\" rejected with 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "SSRF",
+      "name": "SSRF attempt blocked: 10.x.x.x private",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "URL \"http://10.0.0.1\" rejected with 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "SSRF",
+      "name": "SSRF attempt blocked: 172.16.x.x private",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "URL \"http://172.16.0.1\" rejected with 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "SSRF",
+      "name": "SSRF attempt blocked: cloud metadata AWS",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "URL \"http://169.254.169.254\" rejected with 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "SSRF",
+      "name": "SSRF attempt blocked: AWS meta-data path",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "URL \"http://169.254.169.254/latest/meta-data/\" rejected with 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "SSRF",
+      "name": "SSRF attempt blocked: GCP metadata",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "URL \"http://metadata.google.internal\" rejected with 400: Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.0.1, localhost) is prohibited.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "SSRF",
+      "name": "audit_mode=local restricted to admin when ALLOW_LOCAL_CRAWL=1",
+      "status": "WARN",
+      "severity": "High",
+      "evidence": "Local mode request: status 403. Note: ALLOW_LOCAL_CRAWL=1 in .env allows admin local crawls. Regular user restricted.",
+      "remediation": "Verify ALLOW_LOCAL_CRAWL is never enabled in production. Remove from prod .env."
+    },
+    {
+      "category": "Input Handling",
+      "name": "Path traversal blocked: ../server.js",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Returns 404",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Input Handling",
+      "name": "Path traversal blocked: ../../.env",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Returns 404",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Input Handling",
+      "name": "Path traversal blocked: ../../../etc/passwd",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Returns 200 (SPA HTML fallback, target file not served)",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Input Handling",
+      "name": "Path traversal blocked: ..%2F..%2F.env",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Returns 404",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Input Handling",
+      "name": "Path traversal blocked: %2e%2e%2fserver.js",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Returns 404",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Input Handling",
+      "name": "XSS payload stored/reflected unsanitized",
+      "status": "WARN",
+      "severity": "High",
+      "evidence": "Script tags stored in DB - ensure frontend escaping is applied",
+      "remediation": "Sanitize/escape HTML in all user-supplied text fields before rendering in UI"
+    },
+    {
+      "category": "Input Handling",
+      "name": "Oversized request body rejected",
+      "status": "WARN",
+      "severity": "Medium",
+      "evidence": "Large body (11MB) returned 500",
+      "remediation": "Verify express body-parser limit is enforced (currently 10mb)"
+    },
+    {
+      "category": "Input Handling",
+      "name": "Command injection in URL field rejected: https://example.com; rm -rf /",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Invalid URL format properly rejected",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Input Handling",
+      "name": "Command injection in URL field rejected: https://$(whoami).com",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Invalid URL format properly rejected",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Input Handling",
+      "name": "Command injection in URL field rejected: https://`id`.com",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Invalid URL format properly rejected",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Input Handling",
+      "name": "SQL injection in query params not crashing server",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Query param injection returns 200",
+      "remediation": "N/A"
+    },
+    {
+      "category": "n8n/Webhooks",
+      "name": "Webhook without secret rejected (401)",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Missing secret returns 401",
+      "remediation": "N/A"
+    },
+    {
+      "category": "n8n/Webhooks",
+      "name": "Webhook with wrong secret rejected (401)",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Wrong secret returns 401",
+      "remediation": "N/A"
+    },
+    {
+      "category": "n8n/Webhooks",
+      "name": "Webhook with correct secret accepted",
+      "status": "PASS",
+      "severity": "Info",
+      "evidence": "Valid secret authenticates webhook",
+      "remediation": "N/A"
+    },
+    {
+      "category": "n8n/Webhooks",
+      "name": "Duplicate event replay detected and ignored",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Duplicate eventId returns duplicate:true",
+      "remediation": "N/A"
+    },
+    {
+      "category": "n8n/Webhooks",
+      "name": "Loop protection triggered (depth>3)",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "High depth payload blocked",
+      "remediation": "N/A"
+    },
+    {
+      "category": "n8n/Webhooks",
+      "name": "SSRF via n8n trigger_audit blocked",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "n8n trigger_audit with private URL blocked: {\"success\":false,\"error\":\"Blocked URL: Scanning internal or private network addresses is prohibited.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "n8n/Webhooks",
+      "name": "n8n status endpoint requires auth",
+      "status": "PASS",
+      "severity": "Low",
+      "evidence": "Correctly requires auth",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Reports",
+      "name": "Report download requires auth",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Returns 401 without token",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Reports",
+      "name": "Path traversal in download blocked: ../server.js",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Returns 404",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Reports",
+      "name": "Path traversal in download blocked: %2e%2e/server.js",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Returns 404",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Reports",
+      "name": "Path traversal in download blocked: ..%2Fserver.js",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Returns 404",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Reports",
+      "name": "PDF download restricted to admin only",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Non-admin PDF download returns 403",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Reports",
+      "name": "Direct /reports/ static path blocked",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Static report directory is blocked",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Reports",
+      "name": "Report view requires auth",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Returns 401 without token",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Configuration",
+      "name": "/api/status exposes no secrets",
+      "status": "PASS",
+      "severity": "Info",
+      "evidence": "Status: {\"status\":\"ok\",\"db_engine\":\"PureJsDatabase\",\"uptime_seconds\":12}",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Configuration",
+      "name": "Unauthenticated /api/settings no sensitive data",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "No API keys or secrets in public settings response",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Configuration",
+      "name": "X-Content-Type-Options header set",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "x-content-type-options: nosniff",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Configuration",
+      "name": "Session cookie has security flags",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Cookie flags found: seo_device_token=314f4e28262c04c8253863bb84f62f1780ee5c6b77210bff12d11359aeeb8a56c1e23052883987073217bfc23900fa9d; Max-Age=31536000; Path=/; Expires=Fri, 22 Oct 2027 16:47:48 GMT; HttpOnly; SameSite=S",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Configuration",
+      "name": "CORS not wildcard on sensitive endpoints",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "No CORS header on /api/status (dev mode)",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Configuration",
+      "name": "ALLOW_LOCAL_CRAWL=1 in .env (development)",
+      "status": "WARN",
+      "severity": "High",
+      "evidence": "ALLOW_LOCAL_CRAWL=1 is set in .env - this allows crawling localhost. Must NOT be set in production.",
+      "remediation": "Remove ALLOW_LOCAL_CRAWL from production .env. Only enable in development."
+    },
+    {
+      "category": "Configuration",
+      "name": "API keys not returned in settings response",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "API key values not found in settings response",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Rate Limiting",
+      "name": "localhost rate limit bypass in test mode",
+      "status": "WARN",
+      "severity": "Medium",
+      "evidence": "Rate limiter explicitly skips 127.0.0.1 when NODE_ENV=test. This is intentional for testing but means local attackers bypass rate limits.",
+      "remediation": "Ensure NODE_ENV=test is never set in production. Consider IP-based allow-listing instead."
+    },
+    {
+      "category": "Rate Limiting",
+      "name": "RateLimit headers present on API",
+      "status": "WARN",
+      "severity": "Low",
+      "evidence": "No ratelimit headers on /api/audits (may be skipped for localhost)",
+      "remediation": "Verify rate limit headers are set for non-local requests"
+    },
+    {
+      "category": "Rate Limiting",
+      "name": "AI API call quota enforcement check",
+      "status": "WARN",
+      "severity": "Medium",
+      "evidence": "AI endpoints (title/h1/meta generators) have no per-request rate limiting visible. Expensive AI calls can be triggered by authenticated users.",
+      "remediation": "Add rate limiting to /api/ai/* endpoints. Track per-user AI token usage and enforce monthly limits."
+    },
+    {
+      "category": "Rate Limiting",
+      "name": "Audit slot enforcement visible",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "User audit status: used=0, limit=1, status=available",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Business Logic",
+      "name": "Race condition guard in claimAuditSlot",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Code review confirms auditInProgress Set prevents concurrent audit claims for same user (lines 354-370 authService.js)",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Business Logic",
+      "name": "Negative quota via settings rejected",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Settings endpoint does not have audit_used field - quota management only via admin endpoints. Code review shows Math.max(0, currentUsed-1) prevents negative values.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Business Logic",
+      "name": "Admin self-delete protection",
+      "status": "PASS",
+      "severity": "High",
+      "evidence": "Admin deletion returns 403 or error",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Business Logic",
+      "name": "SSRF via competitor-crawl endpoint blocked",
+      "status": "PASS",
+      "severity": "Critical",
+      "evidence": "Competitor crawl with localhost URL: {\"error\":\"Blocked URL: Scanning internal or private network addresses (192.168.x.x, 10.x.x.x, 127.0.",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Business Logic",
+      "name": "Audit rerun by owner (admin) succeeds",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Rerun returned 200: {\"success\":true,\"message\":\"Audit re-scan initiated successfully\",\"auditId\":\"fa88d1be-1081-45f3-9f13-",
+      "remediation": "Rerun does not re-check audit quota - intended for admin/owner. Regular users cannot rerun (they only have 1 audit)."
+    },
+    {
+      "category": "Unprotected Endpoints",
+      "name": "/audits/:id/normalized (no requireAuth) - requires auth",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Returns 401",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Unprotected Endpoints",
+      "name": "/audits/:id/checks (no requireAuth) - requires auth",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Returns 401",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Unprotected Endpoints",
+      "name": "/ai/generate/title (no requireAuth) - requires auth",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Returns 401",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Unprotected Endpoints",
+      "name": "/ai/generate/h1 (no requireAuth) - requires auth",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Returns 401",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Unprotected Endpoints",
+      "name": "/ai/generate/meta (no requireAuth) - requires auth",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Returns 401",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Unprotected Endpoints",
+      "name": "/ai/insights/:id/status (no requireAuth) - requires auth",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Returns 401",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Unprotected Endpoints",
+      "name": "/ai/usage (no requireAuth) - requires auth",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Returns 401",
+      "remediation": "N/A"
+    },
+    {
+      "category": "Unprotected Endpoints",
+      "name": "/automation/n8n/status (public) - requires auth",
+      "status": "PASS",
+      "severity": "Medium",
+      "evidence": "Returns 401",
+      "remediation": "N/A"
+    }
+  ]
+}
