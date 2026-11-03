@@ -3672,7 +3672,7 @@ function renderTechnicalSignals(audit) {
 
   container.innerHTML = signals.map(s => {
     const color = s.score >= 80 ? 'var(--low)' : (s.score >= 60 ? 'var(--primary-dark)' : 'var(--critical)');
-    const safeName = s.name.replace(/'/g, "\\'");
+    const safeName = s.name.split("'").join("\\'");
     return `
       <div class="technical-signal-item" onclick="openCategoryModal('${s.key}', '${safeName}', ${s.score})" style="cursor:pointer; padding:0.75rem 1rem; border-radius:8px; border:1px solid var(--border); background:var(--card-bg); transition:all 0.2s ease;" onmouseenter="this.style.borderColor='var(--primary-dark)'; this.style.transform='translateY(-1px)'" onmouseleave="this.style.borderColor='var(--border)'; this.style.transform='none'">
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.85rem; margin-bottom:0.4rem;">
@@ -6133,7 +6133,7 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    .split("'").join('&#39;');
 }
 
 // Explicit global exposure for inline HTML event handlers
