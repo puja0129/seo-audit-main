@@ -104,7 +104,11 @@ async function calculateAuditScore(auditId) {
   if (!audit) throw new Error(`Audit ${auditId} not found`);
 
   const pages = db.prepare('SELECT * FROM audit_pages WHERE audit_id = ?').all(auditId);
-  const usablePages = pages.filter(p => p.http_status >= 200 && p.http_status < 400 && p.status === 'analyzed');
+  const usablePages = pages.filter(p => {
+    const isSuccessHttp = p.http_status >= 200 && p.http_status < 400;
+    const isNotFailed = p.status !== 'robots_blocked' && p.status !== 'error' && p.status !== 'failed' && p.status !== 'timeout';
+    return isSuccessHttp && isNotFailed;
+  });
 
   // ── Minimum Evidence Check for Overall Score ──────────────────────────────
   // If zero usable HTML pages could be crawled (all blocked, timed out, or connection failed),

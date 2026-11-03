@@ -18,3 +18,4 @@ if (fs.existsSync('database')) {
     console.log('database/' + f);
   });
 }
+

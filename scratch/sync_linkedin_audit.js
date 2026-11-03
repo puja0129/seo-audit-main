@@ -44,3 +44,4 @@ console.log('Updated LinkedIn Audit in DB:', {
   pages_analyzed: updated.pages_analyzed,
   score_details: updated.score_details
 });
+

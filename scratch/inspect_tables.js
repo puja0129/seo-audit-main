@@ -8,3 +8,4 @@ if (data.tables) {
     console.log(`Table ${t}: ${data.tables[t].length} rows`);
   }
 }
+

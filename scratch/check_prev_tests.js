@@ -11,3 +11,4 @@ if (fs.existsSync('test_security_regression.js')) {
   const lines = fs.readFileSync('test_security_regression.js', 'utf8').split('\n');
   console.log(lines.slice(0, 40).join('\n'));
 }
+

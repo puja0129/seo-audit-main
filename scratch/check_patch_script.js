@@ -5,3 +5,4 @@ if (fs.existsSync('scratch/patch_report_service_unavailable.js')) {
 } else {
   console.log('scratch/patch_report_service_unavailable.js does not exist.');
 }
+

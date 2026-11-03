@@ -8,3 +8,4 @@ while (idx !== -1 && idx < 154000) {
   console.log(`Backtick at ${idx}:`, JSON.stringify(src.slice(idx - 10, idx + 10)));
   idx = src.indexOf('`', idx + 1);
 }
+

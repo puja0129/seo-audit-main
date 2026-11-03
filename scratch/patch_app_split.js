@@ -8,3 +8,4 @@ src = src.replace(".replace(/'/g, '&#39;');", ".split(\"'\").join('&#39;');");
 
 fs.writeFileSync('public/js/app.js', src, 'utf8');
 console.log('Updated public/js/app.js lines 3675 & 6136');
+

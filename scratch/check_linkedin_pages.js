@@ -8,3 +8,4 @@ console.log('Pages count:', pages.length);
 console.log('Page statuses:', [...new Set(pages.map(p => p.status))]);
 console.log('Page http_statuses:', [...new Set(pages.map(p => p.http_status))]);
 console.log('Page content lengths:', pages.map(p => (p.raw_html || '').length).slice(0, 5));
+

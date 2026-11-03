@@ -10,3 +10,4 @@ req.setTimeout(1000, () => {
   console.log('Timed out');
   req.destroy();
 });
+

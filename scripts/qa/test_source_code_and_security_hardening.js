@@ -18,6 +18,7 @@ const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const axios = require('axios');
+axios.defaults.proxy = false;
 const app = require('../../server');
 const { initDatabase, getDB } = require('../../database/init');
 const { registerUser, loginUser } = require('../../services/authService');

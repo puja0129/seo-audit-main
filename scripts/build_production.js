@@ -35,10 +35,46 @@ function stripJsComments(src) {
   let out = '';
   let i = 0;
   const len = src.length;
+  const modeStack = ['code'];
 
   while (i < len) {
     const c = src[i];
     const next = src[i + 1];
+    const currentMode = modeStack[modeStack.length - 1];
+
+    if (currentMode && currentMode.type === 'template') {
+      out += c;
+      if (c === '\\') {
+        i++;
+        if (i < len) out += src[i];
+      } else if (c === '$' && next === '{') {
+        out += next;
+        i += 2;
+        modeStack.push({ type: 'template_expr', braceDepth: 1 });
+        continue;
+      } else if (c === '`') {
+        modeStack.pop();
+      }
+      i++;
+      continue;
+    }
+
+    if (currentMode && currentMode.type === 'template_expr') {
+      if (c === '{') {
+        currentMode.braceDepth++;
+        out += c;
+        i++;
+        continue;
+      } else if (c === '}') {
+        currentMode.braceDepth--;
+        out += c;
+        i++;
+        if (currentMode.braceDepth === 0) {
+          modeStack.pop();
+        }
+        continue;
+      }
+    }
 
     // 1. Single quote string
     if (c === "'") {
@@ -81,18 +117,7 @@ function stripJsComments(src) {
     // 3. Template literal string
     if (c === '`') {
       out += c;
-      i++;
-      while (i < len) {
-        const sc = src[i];
-        out += sc;
-        if (sc === '\\') {
-          i++;
-          if (i < len) out += src[i];
-        } else if (sc === '`') {
-          break;
-        }
-        i++;
-      }
+      modeStack.push({ type: 'template' });
       i++;
       continue;
     }
@@ -116,6 +141,51 @@ function stripJsComments(src) {
         }
         i++;
       }
+      continue;
+    }
+
+    // 6. Regex literal
+    let isRegex = false;
+    if (c === '/' && next !== '/' && next !== '*') {
+      let j = i - 1;
+      while (j >= 0 && (src[j] === ' ' || src[j] === '\t' || src[j] === '\r' || src[j] === '\n')) j--;
+      if (j < 0) isRegex = true;
+      else {
+        const prev = src[j];
+        if (['(', '=', ':', '[', '!', '&', '|', '?', ';', '{', ',', '\n'].includes(prev)) {
+          isRegex = true;
+        }
+      }
+    }
+
+    if (isRegex) {
+      out += c;
+      i++;
+      while (i < len) {
+        const rc = src[i];
+        out += rc;
+        if (rc === '\\') {
+          i++;
+          if (i < len) out += src[i];
+        } else if (rc === '[') {
+          i++;
+          while (i < len) {
+            const cc = src[i];
+            out += cc;
+            if (cc === '\\') {
+              i++;
+              if (i < len) out += src[i];
+            } else if (cc === ']') {
+              break;
+            }
+            i++;
+          }
+        } else if (rc === '/') {
+          break;
+        }
+        i++;
+      }
+      i++;
       continue;
     }
 

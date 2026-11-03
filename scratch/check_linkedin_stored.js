@@ -16,3 +16,4 @@ console.log('Found LinkedIn audit:', linkedinAudit ? {
   pages_analyzed: linkedinAudit.pages_analyzed,
   score_details: linkedinAudit.score_details ? JSON.parse(linkedinAudit.score_details) : null
 } : 'NONE');
+

@@ -20,3 +20,4 @@ searchFiles('public', 'unique domains');
 searchFiles('routes', 'websites');
 searchFiles('routes', 'domain');
 searchFiles('database', 'distinct');
+

@@ -12,3 +12,4 @@ eval(bld.slice(bld.indexOf('function stripJsComments'), bld.indexOf('module.expo
 
 const min = minifyJs(src);
 console.log('Minified successfully!');
+

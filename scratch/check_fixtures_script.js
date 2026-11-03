@@ -7,3 +7,4 @@ if (fs.existsSync('scripts/qa/test_crawler_and_scoring_fixtures.js')) {
 } else {
   console.log('test_crawler_and_scoring_fixtures.js does not exist.');
 }
+

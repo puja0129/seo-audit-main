@@ -18,3 +18,4 @@ if (backup.audits) {
   console.log('Backup non-null domains:', nonNullDomains.length);
   console.log('Backup unique domains:', new Set(nonNullDomains).size);
 }
+

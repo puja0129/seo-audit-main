@@ -71,3 +71,4 @@ if (stateStart > 0) {
   console.log('Snippet around stateStart:');
   console.log(appJs.slice(stateStart - 20, stateStart + 100));
 }
+

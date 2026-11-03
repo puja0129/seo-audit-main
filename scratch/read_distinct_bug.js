@@ -5,3 +5,4 @@ if (fs.existsSync('scratch/check_distinct_bug.js')) {
 } else {
   console.log('not found');
 }
+

@@ -8,3 +8,4 @@ if (fs.existsSync('public/dist/app.min.js')) {
     matches.forEach(m => console.log('Comment found:', m.slice(0, 100)));
   }
 }
+

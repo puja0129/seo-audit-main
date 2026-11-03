@@ -98,3 +98,4 @@ function stripJsComments(src) {
 
 const out = stripJsComments(src);
 console.log('Is Score Transparency Panel in out?', out.includes('Score Transparency Panel'));
+

@@ -201,7 +201,7 @@ async function runCrawlerAndScoringRegression() {
 
     // FIXTURE 11: HTTP Network Redirect Following
     const axios = require('axios');
-    const redirRes = await axios.get(`${baseUrl}/redirect-step1`, { maxRedirects: 5 });
+    const redirRes = await axios.get(`${baseUrl}/redirect-step1`, { maxRedirects: 5, proxy: false });
     assert('FIX-11', 'Redirect chain followed successfully to destination', redirRes.status === 200 && redirRes.data.includes('Valid SEO Page'));
 
     // FIXTURE 12: Score Calculation Determinism
