@@ -15,3 +15,4 @@ if (!content.includes(target)) {
 content = content.replace(target, replacement);
 fs.writeFileSync('services/scoreEngine.js', content, 'utf8');
 console.log('Successfully updated usablePages condition in services/scoreEngine.js');
+

@@ -5,3 +5,4 @@ if (fs.existsSync('scripts/test_phase_O_automation.js')) {
 } else if (fs.existsSync('test_phase_O_automation.js')) {
   console.log(fs.readFileSync('test_phase_O_automation.js', 'utf8').slice(0, 500));
 }
+
